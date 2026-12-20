@@ -6,3 +6,7 @@
 2026-12-20T15:11:15 Codex V0.1 Step 6.3 · mvn package 9 项通过，npm run build 成功。Edge 三个问题、两版 PDF 提示词仅 84→82，未知音频 422（1/0），恢复成功。两个并发 5 秒延迟请求各耗时 5853 ms，独立 1/1。未调用外部服务。
 
 2026-12-20T15:12:58 Codex V0.1 Step 6.4 · 后端打包 9 项通过，前端构建通过。Edge 两版 POST 均 201，MySQL 两行 MOCK，转写 277 字符，论文 388 字符。浏览器重载和后端重启后 GET 详情除 audioSeconds 和 calls 外与原始响应逐字段一致，调用次数 0/0。测试库回滚为 0 行。
+
+## 2026-12-20 · Codex · V0.2 Step 6
+
+在 backend 目录运行 .\mvnw.cmd test "-Dtest=BenchmarkIT" "-Dbench.smoke=true" 验证 18 次 HTTP 请求，再运行 .\mvnw.cmd package "-Dtest=*Test,BenchmarkIT"。14 项通过，0 失败、错误及跳过，打包成功。完整运行 20261220_161752_a6808e78 共 26 个独立请求 ID、26 条服务端计时，16 次 201、10 次预期 502。MySQL 实验库 16 行，开发库维持 3 行，测试库 0 行。两组各预热一次、串行五次。HTTP 中位数 436.48 / 1201.51 ms，LLM 中位数 209.00 / 1007.20 ms。两次并发请求报告独立。每种模型的首调失败后可恢复，持续失败及空内容未落库。仅模拟，无真实推理、付费或前端变更。未执行 Step 8 的故意错误断言实验。复跑见 docs/v0.2-benchmark.md，原始数据仅保留在本机 .local/benchmarks/v0.2/ 下。

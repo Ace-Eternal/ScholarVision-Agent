@@ -1,6 +1,8 @@
-# ScholarVision · V0.1 Step 6.4
+# ScholarVision · V0.2 Step 6
 
 2026-12-20 · Codex
+
+[本地基线实验与复跑说明](docs/v0.2-benchmark.md) · 在 backend 目录执行 `.\mvnw.cmd test "-Dtest=BenchmarkIT"`。每次使用独立的本机 MySQL 实验库和存储目录。
 
 单机开发环境。Vue 3 经 Vite 代理调用 Spring Boot 3.5.9。只注册本地 MOCK 客户端，不调用外部模型。
 
