@@ -8,9 +8,6 @@ export interface ReportDetail extends ReportSummary {
   transcript: string
   prompt: string
   calls: ModelCalls
-  videoPath: string
-  audioPath: string
-  paperPath: string
   audioSeconds: number | null
   paperText: string
 }

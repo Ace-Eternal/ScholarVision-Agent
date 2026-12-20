@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import axios from 'axios'
 import { RefreshCw, Inbox } from 'lucide-vue-next'
 import { getReport, listReports } from '../api/report'
 import type { ReportDetail, ReportSummary } from '../types/report'
@@ -10,6 +11,15 @@ const state = ref<'loading' | 'ready' | 'error'>('loading')
 const detail = ref<ReportDetail>()
 const pending = ref<number>()
 const failed = ref<number>()
+const error = ref('')
+
+function describeFailure(e: unknown, fallback: string) {
+  if (axios.isAxiosError(e)) {
+    if (e.response?.status === 403) return '当前账号无权执行此操作。'
+    if (e.response?.status === 404) return '报告不可用，请刷新列表。'
+  }
+  return fallback
+}
 
 async function toggleDetail(id: number) {
   const closing = detail.value?.id === id
@@ -19,7 +29,8 @@ async function toggleDetail(id: number) {
   pending.value = id
   try {
     detail.value = await getReport(id)
-  } catch {
+  } catch (e) {
+    error.value = describeFailure(e, '无法读取这份报告，请刷新列表后重试。')
     failed.value = id
   } finally {
     pending.value = undefined
@@ -33,7 +44,8 @@ async function refresh() {
   try {
     reports.value = await listReports()
     state.value = 'ready'
-  } catch {
+  } catch (e) {
+    error.value = describeFailure(e, '查询失败，请检查后端与数据库连接后刷新。')
     state.value = 'error'
   }
 }
@@ -48,7 +60,7 @@ onMounted(refresh)
       <button :disabled="state === 'loading' || pending !== undefined" @click="refresh"><RefreshCw/>刷新</button>
     </div>
     <p v-if="state === 'loading'">正在查询…</p>
-    <p v-else-if="state === 'error'" role="alert">查询失败，请检查后端与数据库连接后刷新。</p>
+    <p v-else-if="state === 'error'" role="alert">{{ error }}</p>
     <p v-else-if="!reports.length" class="empty"><Inbox/>暂无历史报告</p>
     <article v-else v-for="item in reports" :key="item.id">
       <div class="row">
@@ -58,7 +70,7 @@ onMounted(refresh)
         </button>
       </div>
       <p>{{ item.videoName }} · {{ item.paperName }} · {{ item.analysisMode }} · {{ item.createdAt.replace('T', ' ') }}</p>
-      <p v-if="failed === item.id" role="alert">无法读取这份报告，请刷新列表后重试。</p>
+      <p v-if="failed === item.id" role="alert">{{ error }}</p>
       <ReportResult v-if="detail?.id === item.id" :preview="detail" historical />
     </article>
   </section>

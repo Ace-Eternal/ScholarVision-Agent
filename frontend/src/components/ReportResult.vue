@@ -23,10 +23,6 @@ defineProps<{ preview: ReportDetail; historical?: boolean }>()
       <summary>{{ historical ? '查看按当前模板重建的提示词' : '查看发送给本地模拟 LLM 的提示词' }}</summary>
       <pre>{{ preview.prompt }}</pre>
     </details>
-    <details>
-      <summary>本地文件位置（相对于存储根目录）</summary>
-      <div v-for="path in [preview.videoPath, preview.paperPath, preview.audioPath]" :key="path">{{ path }}</div>
-    </details>
   </section>
 </template>
 
