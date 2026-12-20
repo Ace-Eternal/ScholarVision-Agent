@@ -24,6 +24,7 @@ public class FileStorageService {
         root = Path.of(storage).toAbsolutePath().normalize();
     }
 
+    // 复用已有资料时仍按分析分配独立目录，避免并发写同一个 WAV。
     public Path save(MultipartFile video, MultipartFile paper, long userId) {
         Path day = root.resolve("users").resolve(Long.toString(userId))
                 .resolve(LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE));
@@ -33,8 +34,8 @@ public class FileStorageService {
             Files.createDirectories(day);
             Files.createDirectory(dir);
             created = true;
-            video.transferTo(dir.resolve("video.mp4"));
-            paper.transferTo(dir.resolve("paper.pdf"));
+            if (video != null) video.transferTo(dir.resolve("video.mp4"));
+            if (paper != null) paper.transferTo(dir.resolve("paper.pdf"));
             return dir;
         } catch (IOException | RuntimeException ex) {
             if (created) discard(dir);
@@ -45,6 +46,22 @@ public class FileStorageService {
 
     public String relative(Path file) {
         return root.relativize(file).toString().replace('\\', '/');
+    }
+
+    public Path original(String relative, long userId) {
+        Path path = root.resolve(relative).normalize();
+        if (!path.startsWith(root.resolve("users").resolve(Long.toString(userId))) || !Files.isRegularFile(path)) {
+            throw new BusinessException(INTERNAL_SERVER_ERROR, "MATERIAL_MISSING", "资料原件不可用");
+        }
+        return path;
+    }
+
+    public void discardCopy(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException ex) {
+            log.warn("未能清理重复上传副本 {}", file, ex);
+        }
     }
 
     public void discard(Path dir) {

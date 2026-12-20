@@ -10,6 +10,8 @@ public class Report {
     @TableId(type = IdType.AUTO)
     public Long id;
     public Long userId;
+    public Long videoId;
+    public Long paperId;
     public String videoName;
     public String videoPath;
     public String paperName;

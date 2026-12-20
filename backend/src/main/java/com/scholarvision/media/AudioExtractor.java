@@ -19,12 +19,23 @@ public class AudioExtractor {
         this.json = json;
     }
 
-    public double extract(Path video, Path audio) {
+    public void inspect(Path video) {
         try {
             JsonNode info = json.readTree(run(10, "ffprobe", "-v", "error", "-show_entries",
                     "format=format_name,duration:format_tags=major_brand:stream=codec_type:stream_disposition=attached_pic",
                     "-of", "json", video.toString()));
             validate(info);
+        } catch (IOException ex) {
+            throw new BusinessException(INTERNAL_SERVER_ERROR, "AUDIO_EXTRACT_FAILED", "请检查 ffprobe");
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(SERVICE_UNAVAILABLE, "ANALYSIS_INTERRUPTED", "视频检查已中断");
+        }
+    }
+
+    public double extract(Path video, Path audio) {
+        inspect(video);
+        try {
             run(30, "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", video.toString(),
                     "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", audio.toString());
             var format = AudioSystem.getAudioFileFormat(audio.toFile());

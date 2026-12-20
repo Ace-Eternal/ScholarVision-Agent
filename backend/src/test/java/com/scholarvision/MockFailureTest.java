@@ -28,7 +28,7 @@ class MockFailureTest {
         var service = new ReportService(null, new FileStorageService(dir.toString()),
                 new AudioExtractor(new ObjectMapper()), new PdfTextExtractor(),
                 new MockAsrClient(calls, failAsr, MockScenario.NORMAL, 0),
-                new MockLlmClient(calls, !failAsr, 0, MockScenario.NORMAL), calls, timings);
+                new MockLlmClient(calls, !failAsr, 0, MockScenario.NORMAL), calls, timings, null);
         Path samples = Path.of("../fixtures/v0.1");
         var video = new MockMultipartFile("video", "report.mp4", "video/mp4",
                 Files.readAllBytes(samples.resolve("report.mp4")));
