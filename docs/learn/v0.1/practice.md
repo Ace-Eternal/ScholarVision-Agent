@@ -1,8 +1,8 @@
 # 工程实践与排查手册
 
-2026-12-20 · Codex · [学习目录](README.md) · [技术概念](v0.1-concepts.md)
+2026-12-20 · Codex · [学习目录](../README.md) · [技术概念](concepts.md)
 
-适用于 Windows PowerShell 和本项目的本地开发环境。新机先按[交接文档](../../HANDOFF.md)准备代码、MySQL 和本机配置。下列命令按场景选用，不需要整页执行。
+适用于 Windows PowerShell 和本项目的本地开发环境。新机先按[交接文档](../../../HANDOFF.md)准备代码、MySQL 和本机配置。下列命令按场景选用，不需要整页执行。
 
 ## 1. 怎样确认运行的是预期版本？
 
@@ -30,7 +30,7 @@ ffprobe -version
 | backend | `.\mvnw.cmd package` | `.\mvnw.cmd spring-boot:run` |
 | frontend | `npm ci` 后 `npm run build` | `npm run dev` |
 
-后端使用 Java 21、Spring Boot 3.5.9、Undertow、MyBatis-Plus 和 MySQL 8。前端使用 Vue 3、TypeScript、Vite 和 Axios。实际依赖见 [pom.xml](../../backend/pom.xml) 和 [package.json](../../frontend/package.json)。正式部署时前端通常提供构建后的静态资源，不能假定开发代理自动存在。
+后端使用 Java 21、Spring Boot 3.5.9、Undertow、MyBatis-Plus 和 MySQL 8。前端使用 Vue 3、TypeScript、Vite 和 Axios。实际依赖见 [pom.xml](../../../backend/pom.xml) 和 [package.json](../../../frontend/package.json)。正式部署时前端通常提供构建后的静态资源，不能假定开发代理自动存在。
 
 **先缩小故障范围。** 同一个查询分别走后端直连和 Vite 代理。
 
@@ -48,17 +48,17 @@ Get-NetTCPConnection -State Listen -LocalPort 5173,8080,3306
 | MySQL 报 Access denied | 主机、端口、用户名、密码及导入文件位置 | 从 backend 启动才会按预期读取 ../.local/application.properties |
 | 上传报 413 | 文件和整个请求的限制 | 视频 50 MiB、论文 10 MiB、总请求 64 MiB，multipart 本身也有开销 |
 | 422 VIDEO_NO_AUDIO | 用 ffprobe 查看流 | 音频流不存在，调用次数应为 0/0 |
-| 422 MOCK_AUDIO_UNKNOWN | 对照样本与音轨 | 核对 [样本卡](../../fixtures/v0.1/README.md) 和 FFmpeg 版本；文件名相同不保证 PCM 相同 |
+| 422 MOCK_AUDIO_UNKNOWN | 对照样本与音轨 | 核对 [样本卡](../../../fixtures/v0.1/README.md) 和 FFmpeg 版本；文件名相同不保证 PCM 相同 |
 | 422 PDF_TEXT_EMPTY | 尝试在 PDF 中选择文字 | 本版没有 OCR，图片页不保证能取出文字 |
 | 读到旧答案 | 检查页面是否清除旧状态、请求是否成功、当前 ID 和数据库 | 失败不能借用上一份报告；模板重建与原始回答要分开核对 |
 
-运行时配置见 [application.yml](../../backend/src/main/resources/application.yml)。通用做法是代码中保留可共享的默认参数，连接凭据随环境提供。调试日志优先记录请求标识、阶段、耗时、大小和错误码，不记录完整材料或密码。提交前同时检查配置文件内容和忽略规则。
+运行时配置见 [application.yml](../../../backend/src/main/resources/application.yml)。通用做法是代码中保留可共享的默认参数，连接凭据随环境提供。调试日志优先记录请求标识、阶段、耗时、大小和错误码，不记录完整材料或密码。提交前同时检查配置文件内容和忽略规则。
 
 ## 3. 如何设计一组有说服力的测试？
 
 **单元测试** 隔离小块逻辑，例如从 Report 映射到列表对象。**集成测试** 覆盖组件协作，例如 MockMvc 调用控制器后核对真实数据库、样本和提取结果。**冒烟测试** 快速判断服务能否启动和响应。**浏览器端到端测试** 覆盖选文件、表单提交、代理、接口、展示和历史重载。不同测试回答的问题不同。
 
-仓库中可重复运行的 Java 测试见 [测试目录](../../backend/src/test/java/com/scholarvision/)。曾使用的本地浏览器验证脚本未纳入仓库。以下命令可直接复核关键链路。
+仓库中可重复运行的 Java 测试见 [测试目录](../../../backend/src/test/java/com/scholarvision/)。曾使用的本地浏览器验证脚本未纳入仓库。以下命令可直接复核关键链路。
 
 在仓库根目录执行，**每次成功会写入一份开发库报告并保留文件**。
 
@@ -85,7 +85,7 @@ LIMIT 2;
 | 模拟 LLM 失败 | 502，1/1，没有新增成功行 | 尝试次数与成功次数有区别 |
 | 重启后按 ID 查询 | 历史内容一致，模型调用为 0/0 | 区分内存状态与持久化记录 |
 
-开发阶段结果见[验证记录](../../verification.md)。旧机的 9 项 Maven 测试通过，不代表换机环境或真实付费模型已通过。测试库 scholarvision_test 与开发库分离，集成测试使用事务回滚和临时目录。数据库回滚不会自动清理文件，也不保证自增编号连续。
+开发阶段结果见[验证记录](../../../verification.md)。旧机的 9 项 Maven 测试通过，不代表换机环境或真实付费模型已通过。测试库 scholarvision_test 与开发库分离，集成测试使用事务回滚和临时目录。数据库回滚不会自动清理文件，也不保证自增编号连续。
 
 ### 下一版如何测量性能
 

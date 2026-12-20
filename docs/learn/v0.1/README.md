@@ -2,7 +2,7 @@
 
 2026-12-20 · Codex 整理 · Step 9 阶段记录 · 代码基线 `c0e9d40`
 
-已练习项目介绍、后端分层、文件上传和媒体处理。**下次从第 4 轮加试「进程与线程」继续。** 复习时先看题目口答，再展开对照。项目实操可配合[源码与断点指南](v0.1-step7.md)。
+已练习项目介绍、后端分层、文件上传和媒体处理。**下次从第 4 轮加试「进程与线程」继续。** 复习时先看题目口答，再展开对照。项目实操可配合[源码与断点指南](step7.md)。
 
 ## 第一轮 · 如何在一到两分钟内介绍项目？
 
@@ -55,9 +55,9 @@
 
 | 环节 | 项目中的具体做法 |
 |---|---|
-| 前端对象 | [ReportForm.vue](../../frontend/src/components/ReportForm.vue) 用 FormData 收集 video、paper、question |
+| 前端对象 | [ReportForm.vue](../../../frontend/src/components/ReportForm.vue) 用 FormData 收集 video、paper、question |
 | HTTP 编码 | Axios 发送 POST /api/reports，由浏览器生成 multipart/form-data 的分隔边界 |
-| 后端请求 | [ReportController.upload](../../backend/src/main/java/com/scholarvision/controller/ReportController.java) 用 MultipartHttpServletRequest 接收整个请求 |
+| 后端请求 | [ReportController.upload](../../../backend/src/main/java/com/scholarvision/controller/ReportController.java) 用 MultipartHttpServletRequest 接收整个请求 |
 | 单个文件 | getFiles 返回 List&lt;MultipartFile&gt;，验证每类恰好一个文件后取出。getParameterValues 读取问题 |
 
 **参考回答**
@@ -103,7 +103,7 @@ ffprobe 是 FFmpeg 工具套件中的媒体信息检测程序。它可以输出�
 ffprobe -v error -show_entries stream=codec_type,codec_name:format=duration -of json fixtures/v0.1/report.mp4
 ```
 
-源码对照：[AudioExtractor](../../backend/src/main/java/com/scholarvision/media/AudioExtractor.java) 的 extract、validate、run 与 [PdfTextExtractor](../../backend/src/main/java/com/scholarvision/media/PdfTextExtractor.java) 的 extract。
+源码对照：[AudioExtractor](../../../backend/src/main/java/com/scholarvision/media/AudioExtractor.java) 的 extract、validate、run 与 [PdfTextExtractor](../../../backend/src/main/java/com/scholarvision/media/PdfTextExtractor.java) 的 extract。
 
 </details>
 
@@ -117,7 +117,7 @@ ffprobe -v error -show_entries stream=codec_type,codec_name:format=duration -of 
 
 - **真实完成**　文件上传与隔离存储、媒体检测、音频提取、PDF 全文提取、Prompt 拼接、请求级调用计数、MySQL 保存与重启查询。
 - **本地模拟**　仅样本音轨匹配预置转写，LLM 返回输入回执。创建成功时 ASR 和 LLM 各调用一次，查询历史均为零。
-- **未验证或尚未实现**　真实语音识别、语义问答、PPT、OCR、混合检索、Agent 和多轮对话。按学习安排跳过了独立 Step 8，已有测试见[验证记录](../../verification.md)。
-- **样本自测**　[样本卡](../../fixtures/v0.1/README.md)中的 80→84 表示多命中 4 题、相对增加 5%。只有结合论文提供的总题量 100，才能算出命中率提高 4 个百分点。题量不能推出受试者人数。这些是验收预期，不能当作真实模型输出。
+- **未验证或尚未实现**　真实语音识别、语义问答、PPT、OCR、混合检索、Agent 和多轮对话。按学习安排跳过了独立 Step 8，已有测试见[验证记录](../../../verification.md)。
+- **样本自测**　[样本卡](../../../fixtures/v0.1/README.md)中的 80→84 表示多命中 4 题、相对增加 5%。只有结合论文提供的总题量 100，才能算出命中率提高 4 个百分点。题量不能推出受试者人数。这些是验收预期，不能当作真实模型输出。
 
-复习时优先打开三个文件：[ReportController.java](../../backend/src/main/java/com/scholarvision/controller/ReportController.java) 看参数，[ReportService.java](../../backend/src/main/java/com/scholarvision/service/ReportService.java) 看顺序与入库，[AudioExtractor.java](../../backend/src/main/java/com/scholarvision/media/AudioExtractor.java) 看外部进程。
+复习时优先打开三个文件：[ReportController.java](../../../backend/src/main/java/com/scholarvision/controller/ReportController.java) 看参数，[ReportService.java](../../../backend/src/main/java/com/scholarvision/service/ReportService.java) 看顺序与入库，[AudioExtractor.java](../../../backend/src/main/java/com/scholarvision/media/AudioExtractor.java) 看外部进程。

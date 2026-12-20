@@ -4,7 +4,7 @@
 
 ## 先读三处
 
-**1. 何时提交与刷新**　[ReportForm.vue](../../frontend/src/components/ReportForm.vue#L27) 的 submit 在禁用表单前创建 FormData，成功拿到报告编号后才通知父组件。
+**1. 何时提交与刷新**　[ReportForm.vue](../../../frontend/src/components/ReportForm.vue#L27) 的 submit 在禁用表单前创建 FormData，成功拿到报告编号后才通知父组件。
 
 ```ts
 const data = new FormData(event.currentTarget as HTMLFormElement)
@@ -18,7 +18,7 @@ try {
   emit('created', preview.value.id)
 ```
 
-**2. 模型看到哪些材料**　[ReportService.java](../../backend/src/main/java/com/scholarvision/service/ReportService.java#L65) 接收 PDFBox 返回的正文，检查合计长度，随后发起一次本地调用。
+**2. 模型看到哪些材料**　[ReportService.java](../../../backend/src/main/java/com/scholarvision/service/ReportService.java#L65) 接收 PDFBox 返回的正文，检查合计长度，随后发起一次本地调用。
 
 ```java
 String text = pdf.extract(document);
@@ -29,7 +29,7 @@ String prompt = ReportPrompt.build(transcript, text, question);
 String answer = llm.generate(prompt);
 ```
 
-**3. 何时产生报告编号**　[ReportService.java](../../backend/src/main/java/com/scholarvision/service/ReportService.java#L84) 在校验回答并组装 12 列实体后才写库。Report.id 使用 IdType.AUTO，插入成功后主键回填，控制器返回 201。
+**3. 何时产生报告编号**　[ReportService.java](../../../backend/src/main/java/com/scholarvision/service/ReportService.java#L84) 在校验回答并组装 12 列实体后才写库。Report.id 使用 IdType.AUTO，插入成功后主键回填，控制器返回 201。
 
 ```java
 report.analysisMode = "MOCK";
