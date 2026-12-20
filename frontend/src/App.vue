@@ -5,15 +5,20 @@ import { state, username, logout, recheck } from './api/session'
 import { BookOpen, Activity } from 'lucide-vue-next'
 import ReportForm from './components/ReportForm.vue'
 import ReportHistory from './components/ReportHistory.vue'
+import MaterialLibrary from './components/MaterialLibrary.vue'
 
+const library = ref(true)
 const latestReportId = ref<number>()
 watch(state, value => {
-  if (value !== 'active') latestReportId.value = undefined
+  if (value !== 'active') {
+    library.value = true
+    latestReportId.value = undefined
+  }
 })
 </script>
 
 <template>
-  <header><nav><span class="logo"><BookOpen /></span>ScholarVision <small>V0.2a</small>
+  <header><nav><span class="logo"><BookOpen /></span>ScholarVision <small>V0.2b</small>
     <span class="mode"><Activity :size="16"/> 本地模拟模式</span>
     <template v-if="state === 'active'">
       <strong :title="username">{{ username }}</strong>
@@ -38,13 +43,20 @@ watch(state, value => {
   <main v-else>
     <div class="intro">
       <h1>学术报告分析</h1>
-      <p>选择演讲视频与配套论文，写下你想核对的问题。</p>
+      <p>{{ library ? '保存资料，选择视频与论文后可反复提问。' : '上传新材料并分析，或查看已保存的报告。' }}</p>
       <svg viewBox="0 0 350 100" aria-hidden="true">
         <path v-for="i in 19" :key="i" :d="`M0 65 C90 ${115-i*6},90 ${-55+i*9},180 50 S270 ${125-i*8},350 38`" />
       </svg>
     </div>
-    <ReportForm @created="latestReportId = $event" />
-    <ReportHistory :key="latestReportId" />
+    <div class="switch">
+      <button :aria-pressed="library" @click="library = true">资料库</button>
+      <button :aria-pressed="!library" @click="library = false">上传分析与历史</button>
+    </div>
+    <MaterialLibrary v-if="library" />
+    <template v-else>
+      <ReportForm @created="latestReportId = $event" />
+      <ReportHistory :key="latestReportId" />
+    </template>
   </main>
 </template>
 
@@ -52,6 +64,9 @@ watch(state, value => {
 nav strong { font-size:14px; max-width:24%; letter-spacing:0; margin-left:10px }
 nav button, .logo { flex:none }
 section { margin-top:36px }
+.switch { display:flex; margin-bottom:16px; gap:6px }
+.switch button { font-size:15px; padding:8px 18px; border-radius:9px; color:#526f77 }
+.switch button[aria-pressed=true] { color:white; background:#153445 }
 @media(max-width:700px) {
   nav { font-size:18px; gap:6px }
   nav strong { margin-left:auto }
