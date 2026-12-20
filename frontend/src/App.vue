@@ -6,7 +6,7 @@ import ReportHistory from './components/ReportHistory.vue'
 
 <template>
   <header><nav><span class="logo"><BookOpen /></span>ScholarVision <small>V0.1</small>
-    <span class="mode"><Activity :size="16"/> 本地工作区</span>
+    <span class="mode"><Activity :size="16"/> 本地模拟模式</span>
   </nav></header>
   <main>
     <div class="intro">

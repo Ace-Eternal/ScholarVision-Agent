@@ -1,4 +1,14 @@
+export interface ModelCalls {
+  asr: number
+  llm: number
+}
+
 export interface MaterialPreview {
+  analysisMode: 'MOCK'
+  answer: string
+  transcript: string
+  prompt: string
+  calls: ModelCalls
   videoName: string
   paperName: string
   question: string

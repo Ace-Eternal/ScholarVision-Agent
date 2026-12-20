@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import axios from 'axios'
 import { prepareMaterials } from '../api/report'
-import type { MaterialPreview } from '../types/report'
+import type { MaterialPreview, ModelCalls } from '../types/report'
 import { FileText, Film, Upload, ArrowRight, RotateCcw } from 'lucide-vue-next'
 
 const fields = [
@@ -14,8 +14,10 @@ const question = ref('')
 const busy = ref(false)
 const preview = ref<MaterialPreview>()
 const error = ref('')
+const failedCalls = ref<ModelCalls>()
 
 function clearResult() {
+  failedCalls.value = undefined
   preview.value = undefined
   error.value = ''
 }
@@ -32,8 +34,9 @@ async function submit(event: Event) {
   try {
     preview.value = await prepareMaterials(data)
   } catch (e) {
-    const message = axios.isAxiosError(e) && e.response?.data?.message
-    error.value = message || '上传或解析失败，请检查文件与后端连接后重试。'
+    const failure = axios.isAxiosError(e) ? e.response?.data : undefined
+    failedCalls.value = failure?.calls
+    error.value = failure?.message || '模拟分析失败，请检查材料与后端连接后重试。'
   } finally {
     busy.value = false
   }
@@ -82,17 +85,30 @@ function reset() {
                 maxlength="500" placeholder="例如，演讲与论文中的实验结果是否一致？"></textarea>
       <small>{{ question.length }} / 500</small>
     </div>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <footer><span>仅在本机保存和解析材料，暂不生成 AI 报告。</span>
-      <button :disabled="busy">{{ busy ? '正在上传并解析…' : '上传并解析' }} <ArrowRight/></button>
+    <p v-if="error" role="alert">{{ error }}
+      <span v-if="failedCalls">（ASR {{ failedCalls.asr }} 次，LLM {{ failedCalls.llm }} 次）</span>
+    </p>
+    <footer><span>本地模拟仅支持样本视频 report.mp4。不会调用外部模型或写入历史。</span>
+      <button :disabled="busy">{{ busy ? '正在模拟分析…' : '开始模拟分析' }} <ArrowRight/></button>
     </footer>
   </form>
   <section v-if="preview" aria-live="polite" class="preview">
-    <div class="title"><h2>材料解析完成</h2><small>已保存到本地</small></div>
+    <div class="title"><h2>模拟分析结果</h2><small>{{ preview.analysisMode }}</small></div>
+    <p><strong>{{ preview.question }}</strong></p>
+    <p>{{ preview.answer }}</p>
+    <p class="counts">本次调用 · ASR {{ preview.calls.asr }} 次　LLM {{ preview.calls.llm }} 次</p>
     <p>音频 {{ preview.audioSeconds.toFixed(2) }} 秒 · WAV / 16 kHz / 单声道 · 论文 {{ preview.paperText.length }} 字符</p>
-    <details open>
+    <details>
+      <summary>模拟转写 · 样本预置稿</summary>
+      <pre>{{ preview.transcript }}</pre>
+    </details>
+    <details>
       <summary>论文全文 · {{ preview.paperName }}</summary>
       <pre>{{ preview.paperText }}</pre>
+    </details>
+    <details>
+      <summary>查看发送给本地模拟 LLM 的提示词</summary>
+      <pre>{{ preview.prompt }}</pre>
     </details>
     <details>
       <summary>本地文件位置（相对于存储根目录）</summary>
@@ -102,6 +118,8 @@ function reset() {
 </template>
 
 <style scoped>
+.counts { color:#08796f; font-weight:600 }
+.preview strong { white-space:normal; overflow-wrap:anywhere }
 footer button:enabled { background:#08796f; color:white }
 [role=alert] { margin-bottom:12px }
 details { margin-top:16px; overflow-wrap:anywhere }
