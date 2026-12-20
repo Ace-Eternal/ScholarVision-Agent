@@ -8,22 +8,19 @@
 
 > 请先读根目录 HANDOFF.md、README.md 和 docs/learn/v0.1.md。用中文辅导我学习 Java 后端。换机后先核对 Git 进度与环境，已有材料不要覆盖。沿用本地 MOCK，不调用付费模型，不上传材料，不 push。按小功能拆分本地提交，提交范围写 V0.1。继续面试时一次只问一题，等我作答再点评、纠错、给参考答案并更新复习卡。下一题是“进程和线程有什么区别？为什么 Spring Boot 可以同时处理多个用户的 HTTP 请求？”
 
-## 先把最新代码带过去
+## 通过 GitHub 交接
 
-旧机工作目录为 `D:\ScholarVision-Agent`。交接前本地最后一笔提交是 `b363103`（面试复习卡），本地记录的 `origin/main` 是 `ce43563`（Step 6.2）。两者相差 9 笔提交，另有本交接文档提交。未推送，未联网刷新远程引用。**仅从 GitHub 克隆可能缺少 Step 6.3 以后的工作。**
+**旧电脑先由用户手动推送。** 在 `D:\ScholarVision-Agent` 执行 `git status -sb` 和 `git log --oneline origin/main..HEAD`，确认要同步的提交后执行 `git push origin main`。记下 `git rev-parse --short HEAD` 的结果，用于新机核对。若推送被拒绝，先获取远程更新并比较差异，不要强制覆盖。
 
-推荐将随附的 `ScholarVision-V0.1.bundle` 和本文一起复制到新电脑。在文件所在目录打开 PowerShell，使用一个不存在的新目录：
+**新电脑首次克隆**，在目标父目录打开 PowerShell：
 
 ```powershell
-git clone -b main ./ScholarVision-V0.1.bundle ScholarVision-Agent
+git clone -b main https://github.com/Ace-Eternal/ScholarVision-Agent.git
 Set-Location ScholarVision-Agent
-git remote set-url origin https://github.com/Ace-Eternal/ScholarVision-Agent.git
-git log -3 --oneline
-git status -sb
-git branch --contains b363103
+git rev-parse --short HEAD
 ```
 
-确认当前分支包含 `b363103`，根目录有 HANDOFF.md。克隆包会先把包里的 main 当作 origin/main；上面只改了远程地址。联网后用 `git fetch origin` 再检查 `git status -sb` 及 `git log --oneline origin/main..HEAD`。如果远端已有新提交，先比较差异，保留双方工作。已有同名仓库时换一个新目录克隆，不要覆盖。包只含生成时 main 的完整提交历史，后续新增提交需要重新打包。
+**新电脑已有仓库**，先用 `git status -sb` 检查本地改动。在干净的 main 上执行 `git pull --ff-only origin main`。核对两台电脑的提交号，并确认根目录有 HANDOFF.md 和 [面试复习卡](docs/learn/v0.1.md)。如提交号不同，用 `git log -5 --oneline` 检查差异。
 
 ## 换机启动清单
 
@@ -35,7 +32,7 @@ git branch --contains b363103
 
 ### 代码、样本与历史数据的区别
 
-Git 包含源码、固定样本、初始化 SQL、测试及文档。**不含 MySQL 数据、storage/ 中的上传原件和音频、.local/ 本机配置、.codex/ 工作记录及构建依赖。** 学习可直接在新库重跑样本。旧机曾生成 #1 和 #2 两份模拟报告，新机不一定沿用相同编号。
+仓库包含源码、固定样本、初始化 SQL、测试和文档。旧机上传的 MP4 与 PDF 经摘要比对均为仓库样本，音频可以重新提取。MySQL 中的两条模拟记录可以用相同问题“视频与论文是否一致？”分别提交两版论文重建。新 ID、时间和路径可能不同。**继续开发和面试无需额外压缩包。** 本机凭据在新机重新配置，依赖重新安装，开发日志无需迁移。
 
 如需原样保留旧历史，在旧机根目录执行 `mysqldump -u root -p --single-transaction --no-tablespaces --result-file=scholarvision.sql scholarvision`，另行带走导出文件和完整的 storage/。只在新机空开发库执行 `mysql -u root -p scholarvision` 后输入 `SOURCE scholarvision.sql`，不要覆盖已有库或导入测试库。将 storage/ 放回仓库根目录或设置 SV_STORAGE 指向复制后的根目录。导出文件另行保管，不要提交。此次未导出数据库。
 
