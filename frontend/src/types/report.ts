@@ -1,3 +1,14 @@
+export interface MaterialPreview {
+  videoName: string
+  paperName: string
+  question: string
+  videoPath: string
+  audioPath: string
+  paperPath: string
+  audioSeconds: number
+  paperText: string
+}
+
 export interface ReportSummary {
   id: number
   videoName: string

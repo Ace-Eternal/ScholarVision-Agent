@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import axios from 'axios'
+import { prepareMaterials } from '../api/report'
+import type { MaterialPreview } from '../types/report'
 import { FileText, Film, Upload, ArrowRight, RotateCcw } from 'lucide-vue-next'
 
 const fields = [
@@ -8,11 +11,42 @@ const fields = [
 ]
 const labels = ref<Record<string, string>>({})
 const question = ref('')
+const busy = ref(false)
+const preview = ref<MaterialPreview>()
+const error = ref('')
+
+function clearResult() {
+  preview.value = undefined
+  error.value = ''
+}
+
+async function submit(event: Event) {
+  if (busy.value) return
+  clearResult()
+  const data = new FormData(event.currentTarget as HTMLFormElement)
+  if (!question.value.trim()) {
+    error.value = '请输入分析问题'
+    return
+  }
+  busy.value = true
+  try {
+    preview.value = await prepareMaterials(data)
+  } catch (e) {
+    const message = axios.isAxiosError(e) && e.response?.data?.message
+    error.value = message || '上传或解析失败，请检查文件与后端连接后重试。'
+  } finally {
+    busy.value = false
+  }
+}
 
 function selectFile(event: Event, field: typeof fields[number]) {
+  clearResult()
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
-  if (!file) return
+  if (!file) {
+    delete labels.value[field.key]
+    return
+  }
   if (!file.name.toLowerCase().endsWith('.' + field.ext) || !file.size || file.size > field.limit * 1024 ** 2) {
     input.value = ''
     labels.value[field.key] = '请检查格式及文件大小'
@@ -22,17 +56,18 @@ function selectFile(event: Event, field: typeof fields[number]) {
 }
 
 function reset() {
+  clearResult()
   labels.value = {}
   question.value = ''
 }
 </script>
 
 <template>
-  <form @reset="reset" @submit.prevent>
-    <div class="title"><h2>新建分析</h2><button type="reset"><RotateCcw/>重置</button></div>
+  <form @reset="reset" @submit.prevent="submit">
+    <div class="title"><h2>新建分析</h2><button type="reset" :disabled="busy"><RotateCcw/>重置</button></div>
     <div class="files">
       <label v-for="field in fields" :key="field.key" :class="field.key">
-        <input type="file" :name="field.key" :accept="'.' + field.ext" :aria-label="field.label"
+        <input type="file" required :disabled="busy" :name="field.key" :accept="'.' + field.ext" :aria-label="field.label"
                @change="selectFile($event, field)">
         <span class="tile"><component :is="field.icon"/></span>
         <span class="file-info"><strong>{{ labels[field.key] || field.label }}</strong>
@@ -43,11 +78,33 @@ function reset() {
     </div>
     <label for="question">分析问题</label>
     <div class="question">
-      <textarea v-model="question" id="question" maxlength="500" placeholder="例如，演讲与论文中的实验结果是否一致？"></textarea>
+      <textarea v-model="question" id="question" name="question" required :disabled="busy" @input="clearResult"
+                maxlength="500" placeholder="例如，演讲与论文中的实验结果是否一致？"></textarea>
       <small>{{ question.length }} / 500</small>
     </div>
-    <footer><span>当前仅可选择文件和查询历史，分析功能尚未开放。</span>
-      <button disabled>开始分析 <ArrowRight/></button>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <footer><span>仅在本机保存和解析材料，暂不生成 AI 报告。</span>
+      <button :disabled="busy">{{ busy ? '正在上传并解析…' : '上传并解析' }} <ArrowRight/></button>
     </footer>
   </form>
+  <section v-if="preview" aria-live="polite" class="preview">
+    <div class="title"><h2>材料解析完成</h2><small>已保存到本地</small></div>
+    <p>音频 {{ preview.audioSeconds.toFixed(2) }} 秒 · WAV / 16 kHz / 单声道 · 论文 {{ preview.paperText.length }} 字符</p>
+    <details open>
+      <summary>论文全文 · {{ preview.paperName }}</summary>
+      <pre>{{ preview.paperText }}</pre>
+    </details>
+    <details>
+      <summary>本地文件位置（相对于存储根目录）</summary>
+      <div v-for="path in [preview.videoPath, preview.paperPath, preview.audioPath]" :key="path">{{ path }}</div>
+    </details>
+  </section>
 </template>
+
+<style scoped>
+footer button:enabled { background:#08796f; color:white }
+[role=alert] { margin-bottom:12px }
+details { margin-top:16px; overflow-wrap:anywhere }
+summary { cursor:pointer; color:#08796f; font-weight:600 }
+pre { max-height:350px; overflow:auto; background:#f5f8f8; padding:16px; white-space:pre-wrap; font:inherit; line-height:1.9 }
+</style>

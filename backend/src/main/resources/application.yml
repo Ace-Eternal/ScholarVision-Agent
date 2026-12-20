@@ -1,4 +1,6 @@
 server:
+  undertow:
+    max-http-post-size: 64MB
   address: 127.0.0.1
   port: 8080
 spring:
@@ -11,6 +13,8 @@ spring:
     multipart:
       max-file-size: 50MB
       max-request-size: 64MB
+scholarvision:
+  storage: ${SV_STORAGE:../storage}
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true

@@ -1,0 +1,33 @@
+package com.scholarvision.exception;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+    record Failure(String code, String message) {}
+
+    @ExceptionHandler(BusinessException.class)
+    ResponseEntity<Failure> handle(BusinessException error) {
+        return ResponseEntity.status(error.status).body(new Failure(error.code, error.getMessage()));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<Failure> tooLarge() {
+        return ResponseEntity.status(413).body(new Failure("FILE_TOO_LARGE", "文件或请求超过上传限制"));
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    ResponseEntity<Failure> malformed() {
+        return ResponseEntity.badRequest().body(new Failure("INVALID_UPLOAD", "上传内容不完整，请重新选择文件"));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<Failure> unsupported() {
+        return ResponseEntity.status(415).body(new Failure("UNSUPPORTED_FILE_TYPE", "请使用 multipart/form-data 上传"));
+    }
+}

@@ -1,6 +1,6 @@
 .codex/
 .local/
-storage/
+/storage/
 backend/target/
 backend/.mvn/wrapper/*.jar
 frontend/node_modules/
