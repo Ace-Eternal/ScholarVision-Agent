@@ -50,3 +50,11 @@
 - 空库、V0.2a 旧库各启动两次。甲乙共 59 条报告，关联 55 份视频、2 份论文，逐条核对原件摘要。异常结构和缺文件测试库均在建立迁移历史前拒绝。
 - 真实 Edge 预览验证新增后原 50 条按 24、24、2 读取、刷新显示新增、同名搜索、跨账号隔离及复用分析。并发上传四份同内容只生成一个资料 ID。
 - 万行合成资料表对照索引可见性。小账号带游标查询底层迭代器输出 49 → 25，包含查询仍读 1202 行。没有验证真实模型、跨实例存储或生产负载。
+
+2026-12-20T23:10:23 Codex v0.3-5 文档链接、基线字节数、错误码、问题和样本 SHA-256 核对通过。仅设计，未执行服务测试，双实例与故障断言待 Step 6。
+
+## V0.3 Step 6 · 2026-12-20T23:17:57 · Codex
+
+在 backend 设置 SPRING_DATA_REDIS_PORT=16381，mvn -o -B package 36/36 通过。首轮未指定 Redis 端口，登录 503，修正后通过。MinIO 下载 410，改用本地 s3rver@3.7.1。node smoke.cjs 18161 new → 停 A → node smoke.cjs 18162 reuse → 隔离库注入触发器 → node smoke.cjs 18162 bad → 停对象服务 → node smoke.cjs 18162 down。首轮 B 尚未启动完成、闲置连接中断各出现一次，待就绪后复测。最终独立运行上传与复用 201，摘要 2/2 一致，入库失败 500 回滚，断连 503，详情 200。详见 [记录](docs/learn/v0.3/step6.md)。未实测原生 MinIO 权限及崩溃恢复。完整输出在 .local/v036/{package,build2,build3,build4,smokeA,smokeB,final,failure,down,rows}.log。
+
+2026-12-20T23:41:28 Codex V0.3-8 · .local/v038-2338 下 node run.cjs old local shared，node observe.cjs，node verify.cjs，node summary.cjs old local shared。old/local/shared PASS（含预期失败），同名双文件摘要及旧路径复核通过。停 A 后复用 500/500/201，回滚新增文件 3/0/0。实际为同机 S3 替身，原生 MinIO 未测。原始日志和命令见 docs/learn/v0.3/step8.md。

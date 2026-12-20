@@ -1,5 +1,7 @@
 # ScholarVision · V0.2b
 
+开发中 · [V0.3 Step 6 原件存储配置、双实例实验与回退](docs/learn/v0.3/step6.md)。默认仍写本地，新报告不再保留临时 WAV。
+
 [版本复习卡](docs/learn/v0.2b.md) · [正式验收](docs/learn/v0.2b/step7-8.md) · [交接进度](HANDOFF.md)
 
 2026-12-20 · Codex
