@@ -2,3 +2,5 @@
 2026-12-20T14:04:48 Codex V0.1 Step 2 · PyMuPDF 两份单页全文断言通过，唯一差异 84→82。Poppler 渲染和六页抽帧检查通过。ffprobe H264 / AAC 各 70.000000 秒，FFmpeg mean_volume -23.6 dB，max_volume -0.5 dB。未运行 ASR 或问答。
 2026-12-20T14:40:58 Codex V0.1 Step 6.1 本机 Java 21、MySQL 8.0.43 3306。mvn package 3 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS。npm run build 通过。GET 8080 和 5173 /api/reports 均 200 []，两个库最终 0 行。Edge node .local/smoke.cjs PASS form, reset, failed request, refresh recovery, mobile。首次同事务 JDBC 插入与 MyBatis 查询返回缓存空列表，拆分测试后通过。刷新定位改用按钮角色。详见 .local/jar.log、ui.log、api.log。
 2026-12-20T14:58:19 Codex V0.1-6.2 | mvn -B -ntp package: Tests run: 6, Failures: 0, Errors: 0, Skipped: 0. npm run build 通过。ffprobe pcm_s16le,16000,1,70.000000。Edge 上传两版均 388 字符，仅 84→82；无音轨错误恢复、移动布局、重置通过。HTTP 无音轨和 301 秒视频 422，11 MiB PDF 和 51 MiB 视频 413，扩展名 415，空问题 400，失败前后目录 1→1，GET []。
+
+2026-12-20T15:11:15 Codex V0.1 Step 6.3 · mvn package 9 项通过，npm run build 成功。Edge 三个问题、两版 PDF 提示词仅 84→82，未知音频 422（1/0），恢复成功。两个并发 5 秒延迟请求各耗时 5853 ms，独立 1/1。未调用外部服务。

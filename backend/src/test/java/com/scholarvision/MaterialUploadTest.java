@@ -2,6 +2,11 @@ package com.scholarvision;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scholarvision.client.AsrClient;
+import com.scholarvision.client.LlmClient;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import com.scholarvision.media.PdfTextExtractor;
 import com.scholarvision.exception.BusinessException;
 import java.nio.file.Files;
@@ -30,6 +35,8 @@ class MaterialUploadTest {
     @TempDir static Path root;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
+    @MockitoSpyBean AsrClient asr;
+    @MockitoSpyBean LlmClient llm;
 
     @DynamicPropertySource
     static void isolatedStorage(DynamicPropertyRegistry registry) {
@@ -47,6 +54,9 @@ class MaterialUploadTest {
         var result = mvc.perform(request(Files.readAllBytes(SAMPLE.resolve(filename)))
                         .param("question", " 提升多少个百分点？ "))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.analysisMode").value("MOCK"))
+                .andExpect(jsonPath("$.calls.asr").value(1))
+                .andExpect(jsonPath("$.calls.llm").value(1))
                 .andExpect(jsonPath("$.question").value("提升多少个百分点？"))
                 .andExpect(jsonPath("$.id").doesNotExist()).andReturn();
         var body = json.readTree(result.getResponse().getContentAsByteArray());
@@ -68,6 +78,21 @@ class MaterialUploadTest {
         String original = first.get("paperText").asText();
         assertThat(original).contains("100", "80", "84", "实验结果");
         assertThat(second.get("paperText").asText()).isEqualTo(original.replace("84", "82"));
+        String prompt = first.get("prompt").asText();
+        assertThat(first.get("transcript").asText()).contains("八十道题", "八十四道题").doesNotContain("松林实验");
+        assertThat(prompt).contains(first.get("transcript").asText(), original, "提升多少个百分点？")
+                .doesNotContain("4个百分点", "5%");
+        assertThat(second.get("prompt").asText()).isEqualTo(prompt.replace("84", "82"));
+        verify(llm).generate(prompt);
+        verify(llm).generate(second.get("prompt").asText());
+        verify(asr, times(2)).transcribe(any());
+        verifyNoMoreInteractions(llm, asr);
+    }
+
+    @Test
+    void historyDoesNotInvokeModels() throws Exception {
+        mvc.perform(get("/api/reports")).andExpect(status().isOk());
+        verifyNoInteractions(asr, llm);
     }
 
     @Test
@@ -78,8 +103,12 @@ class MaterialUploadTest {
         }
         var bad = request(new byte[]{1, 2});
         mvc.perform(bad.param("question", "问题")).andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("PDF_INVALID"));
-        mvc.perform(request(new byte[]{1}).param("question", "  ")).andExpect(status().isBadRequest());
+                .andExpect(jsonPath("$.code").value("PDF_INVALID"))
+                .andExpect(jsonPath("$.calls.asr").value(1))
+                .andExpect(jsonPath("$.calls.llm").value(0));
+        mvc.perform(request(new byte[]{1}).param("question", "  ")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.calls.asr").value(0))
+                .andExpect(jsonPath("$.calls.llm").value(0));
         mvc.perform(request(new byte[]{1}).param("question", "a".repeat(501))).andExpect(status().isBadRequest());
         mvc.perform(multipart("/api/reports")).andExpect(status().isBadRequest());
         mvc.perform(request(new byte[]{1}).file("paper", new byte[]{2})).andExpect(status().isBadRequest());

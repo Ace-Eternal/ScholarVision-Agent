@@ -1,14 +1,14 @@
-# ScholarVision · V0.1 Step 6.2
+# ScholarVision · V0.1 Step 6.3
 
 2026-12-20 · Codex
 
-单机开发环境。Vue 3 经 Vite 代理调用 Spring Boot 3.5.9。材料在本机解析，历史列表由 MyBatis-Plus 查询。尚未调用模型或写入报告。
+单机开发环境。Vue 3 经 Vite 代理调用 Spring Boot 3.5.9。只注册本地 MOCK 客户端，不调用外部模型。
 
 ## 上传与解析
 
 运行后端和测试前，确认终端可执行 `ffmpeg -version` 和 `ffprobe -version`。集成测试使用仓库内的 fixtures/v0.1 样本和临时目录。请从 backend 目录启动，默认存储根目录为 ../storage，可通过 SV_STORAGE 指定绝对路径。
 
-打开 http://127.0.0.1:5173/ ，选择 report.mp4、paper-v1.pdf，填写问题并点击“上传并解析”。展开论文全文和路径查看结果，再换 paper-v2.pdf 提交。两次结果应分别包含 84 和 82。也可在仓库根目录运行：
+打开 http://127.0.0.1:5173/ ，选择 fixtures/v0.1 中的 report.mp4、paper-v1.pdf，填写问题并点击“开始模拟分析”。展开提示词，再换 paper-v2.pdf 提交。论文证据应分别包含 84 和 82。也可在仓库根目录运行：
 
 ```powershell
 curl.exe -i -F "video=@fixtures/v0.1/report.mp4" -F "paper=@fixtures/v0.1/paper-v1.pdf" -F "question=提升多少个百分点？" http://127.0.0.1:5173/api/reports
@@ -16,7 +16,13 @@ curl.exe -i -F "video=@fixtures/v0.1/report.mp4" -F "paper=@fixtures/v0.1/paper-
 
 POST /api/reports 在本阶段返回 HTTP 200 和材料预览，含原文件名、问题、三个相对路径、audioSeconds 和 paperText。每次成功提交会保留 reports/日期/UUID 下的 video.mp4、paper.pdf 和 audio.wav，刷新页面不会删除它们。失败时清理本次文件。没有报告 ID，历史记录不变。
 
-每次各一份 MP4（常见 MP4 品牌，含视频流和音轨，≤50 MiB、≤5 分钟）和文字 PDF（≤10 MiB、≤20 页、≤20000 字符），问题去除首尾空白后 1～500 字符。ffprobe 检测限时 10 秒，FFmpeg 提取首条音轨限时 30 秒，输出 16 kHz 单声道 PCM 16 位 WAV。PDFBox 3.0.6 逐页提取，按页检查 15 秒预算，单页处理中不能强制中止。前端请求超时为 300 秒。
+每次各一份 MP4（常见 MP4 品牌，含视频流和音轨，≤50 MiB、≤5 分钟）和文字 PDF（≤10 MiB、≤20 页、与转写合计 ≤20000 字符），问题去除首尾空白后 1～500 字符。ffprobe 检测限时 10 秒，FFmpeg 提取首条音轨限时 30 秒，输出 16 kHz 单声道 PCM 16 位 WAV。PDFBox 3.0.6 逐页提取，按页检查 15 秒预算，单页处理中不能强制中止。前端请求超时为 300 秒。
+
+## 本地模拟
+
+ASR 根据音轨 PCM 摘要匹配样本卡的预置稿（resources/mock/report.txt）。不匹配返回 422 MOCK_AUDIO_UNKNOWN。重新编码或不同 FFmpeg 构建可能改变 PCM。LLM 返回输入长度回执，不判断真实答案。每个请求独立统计调用尝试次数 calls.asr 和 calls.llm，成功分析为 1/1，空问题为 0/0，ASR 失败或 PDF 损坏为 1/0，LLM 失败为 1/1。
+
+测试时可在启动后端的 PowerShell 中设置一个环境变量，例如 `$env:SV_MOCK_DELAY_MS='5000'`。SV_MOCK_FAIL_ASR 或 SV_MOCK_FAIL_LLM 设为 true 可模拟对应失败。恢复默认值（延迟 0、失败开关 false）后重启后端。
 
 ## 首次初始化
 
