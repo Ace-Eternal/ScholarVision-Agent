@@ -2,11 +2,11 @@
 
 2026-12-20 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
-**V0.2a Step 6 编码与本地回归已完成。** 下一步是 Step 7 只读复盘。先读[运行与迁移](docs/learn/v0.2a/run.md)和[验证记录](verification.md)。旧开发库未升级，新版联调仅用隔离库。
+**V0.2b 已编码并通过本机隔离验收。** 迁移 56a5342、后端 f2fa8f9、前端 ea30dad。见[复习卡](docs/learn/v0.2b.md)、[正式验收](docs/learn/v0.2b/step7-8.md)、[15 道面试题与答案](docs/learn/v0.2b/interview.md)。旧开发库未升级。
 
 ## 给下一台电脑上的 Codex
 
-> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.2a 学习目录](docs/learn/v0.2a/README.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。使用本地 MOCK，不调用付费模型，不向外部上传材料，不自动 push。无需恢复旧面试。
+> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.2b 迁移与运行](docs/learn/v0.2b/run.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。使用本地 MOCK，不调用付费模型，不向外部上传材料，不自动 push。无需恢复旧面试。
 
 ## 通过 GitHub 交接
 
@@ -20,12 +20,12 @@ Set-Location ScholarVision-Agent
 git rev-parse --short HEAD
 ```
 
-**新电脑已有仓库**，先用 `git status -sb` 检查本地改动。在干净的 main 上执行 `git pull --ff-only origin main`。核对两台电脑的提交号，并确认根目录有 HANDOFF.md 和 [面试复习卡](docs/learn/v0.2/README.md)。如提交号不同，用 `git log -5 --oneline` 检查差异。
+**新电脑已有仓库**，先用 `git status -sb` 检查本地改动。在干净的 main 上执行 `git pull --ff-only origin main`。核对两台电脑的提交号，并确认根目录有 HANDOFF.md 和 [面试复习卡](docs/learn/v0.2b.md)。如提交号不同，用 `git log -5 --oneline` 检查差异。
 
 ## 换机启动清单
 
 1. 安装 Git、JDK 21、Node.js 22.12+、MySQL 8、FFmpeg 与 ffprobe。旧机参考为 Windows、Java 21.0.13.1、Maven 3.9.11、Node 22.22.0、MySQL 8.0.43、FFmpeg 9.1。保留旧 JDK 也可以，确认 JAVA_HOME 和 Maven 实际使用 21。仓库有 Maven Wrapper，首次下载构建依赖需联网或已有缓存。
-2. 准备 Redis（默认 127.0.0.1:6379）和 MySQL（默认 127.0.0.1:3306）。新库按 [README 首次初始化](README.md#首次初始化) 执行 schema.sql。已有旧库请在隔离副本执行增量迁移。集成测试需要 Redis 和本地建库权限，自动创建随机测试库。
+2. 准备 Redis 和 MySQL 8。按 [README 首次初始化](README.md#首次初始化) 只建独立空库，启动前配置 SV_DATABASE、SV_STORAGE 和 SCHOLARVISION_AUTH_PREFIX。已有数据按[迁移说明](docs/learn/v0.2b/run.md)在备份副本上运行。集成测试需要 Redis 和本地建库权限。
 3. 在根目录创建 `.local/application.properties`，用新机 MySQL 账号填写 `spring.datasource.username` 和 `spring.datasource.password`，一行一项。也可设置环境变量 SPRING_DATASOURCE_USERNAME、SPRING_DATASOURCE_PASSWORD。不要把凭据写入 Git。无需模型密钥。
 4. 在 backend 目录执行 `.\mvnw.cmd package`，通过后执行 `.\mvnw.cmd spring-boot:run`。另一终端在 frontend 目录执行 `npm ci`、`npm run build`、`npm run dev`。macOS/Linux 使用 `./mvnw`。两端启动目录会影响配置及默认文件位置。
 5. 打开 [前端](http://127.0.0.1:5173/) 注册并登录，使用[固定样本](fixtures/v0.1/) 分别提交两版论文。匿名打开后端列表应返回 401。浏览器刷新后需重新登录，另一个账号看不到前一个账号的历史。
@@ -34,9 +34,15 @@ git rev-parse --short HEAD
 
 Git 包含源码、样本、初始化 SQL、测试和已提交的文档。Step 8 时开发库有 3 条报告，依次用原版、换版、原版论文和同一问题可重建相同输入，新 ID、时间和路径可能不同。实验库、.local 下的原始记录和本机凭据不随 Git 迁移。需要保留原始实验时单独备份对应运行目录。
 
-如需原样保留旧历史，在旧机根目录执行 `mysqldump -u root -p --single-transaction --no-tablespaces --result-file=scholarvision.sql scholarvision`，另行带走导出文件和完整的 storage/。只在新机空开发库执行 `mysql -u root -p scholarvision` 后输入 `SOURCE scholarvision.sql`，不要覆盖已有库或导入测试库。将 storage/ 放回仓库根目录或设置 SV_STORAGE 指向复制后的根目录。导出文件另行保管，不要提交。此次未导出数据库。
+换机保留历史时，先确认当前 SV_DATABASE 与 SV_STORAGE 的实际值。停止写入，用 mysqldump 导出该库，另行携带匹配的完整存储目录。只恢复到全新空库，再把 SV_STORAGE 指向复制的根目录。已经有 Flyway 历史的库不用设置 SV_BASELINE_V1。备份与账号凭证不提交。
 
-## V0.2a · 当前交接基线
+## V0.2b · 当前交接基线
+
+- 预览 [18136](http://127.0.0.1:18136/) → 后端 18135，Redis 16381，隔离库 sv_b2a_old_2144，存储根目录 .local/v02b-accept/files。临时服务重启后需按运行说明启动。原始基线 .local/v02b-s2/ 有 baseline.sql 和 files/，原始复验日志在 .local/v02b-accept/。这些文件和 MySQL 实例不随 Git 迁移。
+- 甲乙来自 59 条报告副本。正式实验后甲现有 51 个视频、1 篇论文、53 份报告，乙 5、1、7。复现实验应恢复原始基线到新库，避免再次插入同一原件被去重。sv_b2a_scale_2144 仅有合成元数据，不可用作真实分析。
+- 29 项测试、独立 BenchmarkIT、前端构建、双账号 Edge 操作和迁移验收通过。旧报告列表仍全量读取。资料保存在单机目录，未接 MinIO，真实模型质量和生产高并发未验。
+
+## V0.2a · 历史基线
 
 后端、SQL 和回归见 83767cf，前端账号流程见 d009f06。启动时确认前后端版本匹配。开发机的 5173 和 8080 由旧进程占用，本轮使用独立的 18124、18123 和临时 Redis 16381。临时服务不保证重启后仍在。未推送远程。
 
@@ -69,4 +75,5 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。Step 8
 
 ## 后续顺序
 
-按 [V0.2a Step 7](ScholarVision-Roadmap.md#sv-0-2a) 复盘令牌签发、身份恢复、归属查询和退出撤销。Step 6 的开发回归单独记录，不替代 Step 8 正式验收。
+1. V0.2a 代码基线为 4c53610。短会话下页面可能先清空，服务端仍接受令牌。回修时对齐有效期基准，区分本地清理与服务端确认失效，用慢登录、短 TTL、退出重放复测。详见[失败样本](docs/learn/v0.2a/step8.md)。本轮仅归档，未修复。
+2. 下一步是 [V0.3 Step 1](ScholarVision-Roadmap.md#sv-0-3)。复现共享数据库时第二个实例读不到第一台机器的本地原件，再讨论 MinIO。本轮未开始 V0.3。

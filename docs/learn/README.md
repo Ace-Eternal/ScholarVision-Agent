@@ -2,7 +2,13 @@
 
 2026-12-20 · Codex · 按版本归档。每个目录的 README 是该版复习卡。
 
+## V0.2b · 资料库、游标分页与 Flyway
+
+[复习卡](v0.2b.md) · [基线与源码](v0.2b/step2-3.md) · [方案](v0.2b/step4-5.md) · [复测与未验项](v0.2b/step7-8.md) · [15 道面试题及答案](v0.2b/interview.md) · [迁移与复跑](v0.2b/run.md)。已补齐 Step 6，本机正式验收通过。
+
 ## V0.2a · 账号、Redis 会话与资料归属
+
+[单页复习卡](v0.2a.md) · [双账号对照](v0.2a/step8.md) · [四轮面试错题与答案](v0.2a/review.md)
 
 [版本目录](v0.2a/README.md) · [五道面试题与答案](v0.2a/interview.md) · [技术概念](v0.2a/concepts.md) · [Step 5 方案与验收](v0.2a/step5.md)
 

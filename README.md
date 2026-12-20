@@ -1,8 +1,10 @@
-# ScholarVision · V0.2a Step 6
+# ScholarVision · V0.2b
+
+[版本复习卡](docs/learn/v0.2b.md) · [正式验收](docs/learn/v0.2b/step7-8.md) · [交接进度](HANDOFF.md)
 
 2026-12-20 · Codex
 
-[账号与迁移说明](docs/learn/v0.2a/run.md) · [本地基线实验](docs/v0.2-benchmark.md) · [学习目录](docs/learn/README.md)
+[资料库、升级与回滚](docs/learn/v0.2b/run.md) · [本地基线实验](docs/v0.2-benchmark.md) · [学习目录](docs/learn/README.md)
 
 单机开发环境。Vue 3 经 Vite 代理调用 Spring Boot 3.5.9。只注册本地 MOCK 客户端，不调用外部模型。
 
@@ -10,13 +12,16 @@
 
 运行后端和测试前，确认终端可执行 `ffmpeg -version` 和 `ffprobe -version`。集成测试使用仓库内的 fixtures/v0.1 样本和临时目录。请从 backend 目录启动，默认存储根目录为 ../storage，可通过 SV_STORAGE 指定绝对路径。
 
-打开 http://127.0.0.1:5173/ ，先注册登录，再选择 fixtures/v0.1 中的 report.mp4、paper-v1.pdf，填写问题并点击“开始模拟分析”。展开提示词，再换 paper-v2.pdf 提交。论文证据应分别包含 84 和 82。
+打开 http://127.0.0.1:5173/ 注册登录。默认显示资料库。分别上传 fixtures/v0.1/report.mp4 和 paper-v1.pdf，点“刷新资料”，在两个页签各选一份，填写问题并点击“使用已选资料分析”。可继续提问。切换到“上传分析与历史”可直接提交一对文件，或查看以前的报告。换 paper-v2.pdf 复测，论文证据应分别包含 84 和 82。
 
 | 请求 | 结果 |
 |---|---|
 | POST /api/user/register | JSON 提交 username、password，成功 201，重名 409 |
 | POST /api/user/login | 200，返回随机 Bearer 令牌与有效期。错误凭据 401，达到失败窗口限制后 429 |
 | POST /api/user/logout | 204，仅撤销当前令牌 |
+| GET /api/videos、/api/papers | 按用户和 ID 倒序取页，limit 默认 24，范围 1–100，before 为展示末项 ID，q 为文件名包含搜索。返回 items、hasMore、nextBefore |
+| POST /api/videos、/api/papers | 单个 multipart 字段 file，201 返回资料卡。账号内同类型同内容复用资料 ID 与首次名称 |
+| POST /api/reports/from-materials | JSON 提交 videoId、paperId（十进制字符串）和 question。只能引用自己的资料，201 返回新报告 |
 | POST /api/reports | 接收 video、paper、question。模拟分析成功后写入 MySQL，返回 201、id、createdAt 和报告详情 |
 | GET /api/reports | 200，按创建时间和 ID 倒序列出摘要 |
 | GET /api/reports/{id} | 200，按 ID 读取已保存的报告。非法编号返回 400，查无记录返回 404 |
@@ -33,12 +38,10 @@ ASR 根据音轨 PCM 摘要匹配样本卡的预置稿（resources/mock/report.t
 
 ## 首次初始化
 
-需要 JDK 21、Node 22.12+、MySQL 8（127.0.0.1:3306）与 Redis（默认 127.0.0.1:6379）。旧库请先读[迁移说明](docs/learn/v0.2a/run.md)。仅新库从仓库根目录执行 `mysql -h 127.0.0.1 -u root -p` 后运行以下命令。
+需要 JDK 21、Node 22.12+、MySQL 8（127.0.0.1:3306）与 Redis（默认 127.0.0.1:6379）。先读[迁移说明](docs/learn/v0.2b/run.md)。新项目只需建空库，应用启动将执行 Flyway。旧版 database/schema.sql 留作 V0.2a 升级夹具。以下示例用独立库名，避免接管已有开发库。
 
 ```sql
-CREATE DATABASE IF NOT EXISTS scholarvision CHARACTER SET utf8mb4;
-USE scholarvision;
-SOURCE database/schema.sql
+CREATE DATABASE scholarvision_v02b CHARACTER SET utf8mb4;
 ```
 
 在仓库根目录的 `.local/application.properties` 中填写 `spring.datasource.password` 属性，用户名默认 root，可用 `spring.datasource.username` 覆盖。也可使用环境变量 SPRING_DATASOURCE_USERNAME 和 SPRING_DATASOURCE_PASSWORD。该本地文件不提交。集成测试需要本机 MySQL 建库权限与独立 Redis，自动创建 sv_test_ 前缀的随机库，业务写入回滚，库结构保留。
@@ -49,6 +52,9 @@ SOURCE database/schema.sql
 
 ```powershell
 Set-Location backend
+$env:SV_DATABASE='scholarvision_v02b'
+$env:SV_STORAGE='../.local/v02b-files'
+$env:SCHOLARVISION_AUTH_PREFIX='sv_v02b'
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -60,7 +66,7 @@ npm ci
 npm run dev
 ```
 
-访问 http://127.0.0.1:5173/ ，登录后点击历史报告旁的“刷新”。空库显示“暂无历史报告”。接口错误会出现独立提示。通过 Ctrl+C 停止自己启动的服务。令牌仅保存在当前页面内存，刷新页面后需重新登录。
+访问 http://127.0.0.1:5173/ ，登录后进入“上传分析与历史”，点击历史报告旁的“刷新”。空库显示“暂无历史报告”。接口错误会出现独立提示。通过 Ctrl+C 停止自己启动的服务。令牌仅保存在当前页面内存，刷新页面后需重新登录。
 
 ## 本地验证
 
@@ -73,4 +79,4 @@ curl.exe -i http://127.0.0.1:5173/api/reports
 
 上述匿名请求预期均为 401 SESSION_INVALID，登录后的列表按创建时间、ID 倒序，仅返回本人摘要。
 
-需求及样本见 [V0.2a 路线图](ScholarVision-Roadmap.md#sv-0-2a) 和 [样本说明](fixtures/v0.1/README.md)。
+需求及样本见 [V0.2b 路线图](ScholarVision-Roadmap.md#sv-0-2b) 和 [样本说明](fixtures/v0.1/README.md)。
