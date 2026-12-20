@@ -1,0 +1,3 @@
+2026-12-20T13:51:19 Codex V0.1-Step1 javac --release 21 + java 运行 21.0.13.1+2-LTS，Maven 21.0.13.1，原 Java 17.0.11。ffmpeg 9.1 合成音频，ffprobe 9.1 读取 pcm_s16le duration=1.000000。独立 cmd 未调整优先级。
+2026-12-20T14:04:48 Codex V0.1 Step 2 · PyMuPDF 两份单页全文断言通过，唯一差异 84→82。Poppler 渲染和六页抽帧检查通过。ffprobe H264 / AAC 各 70.000000 秒，FFmpeg mean_volume -23.6 dB，max_volume -0.5 dB。未运行 ASR 或问答。
+2026-12-20T14:40:58 Codex V0.1 Step 6.1 本机 Java 21、MySQL 8.0.43 3306。mvn package 3 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS。npm run build 通过。GET 8080 和 5173 /api/reports 均 200 []，两个库最终 0 行。Edge node .local/smoke.cjs PASS form, reset, failed request, refresh recovery, mobile。首次同事务 JDBC 插入与 MyBatis 查询返回缓存空列表，拆分测试后通过。刷新定位改用按钮角色。详见 .local/jar.log、ui.log、api.log。

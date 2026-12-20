@@ -1,0 +1,49 @@
+* { box-sizing: border-box }
+body { margin:0; background:#f5f8f8; color:#153445; font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif }
+header { background:white; border-bottom:1px solid #dfe8e8 }
+nav, main { width:min(960px,92%); margin:auto }
+nav, button, .mode, .title, footer, .files label, .empty { display:flex; align-items:center; gap:9px }
+nav { height:70px; font-size:22px; font-weight:700; letter-spacing:-.6px }
+.logo,.tile { display:grid; place-items:center; border-radius:11px; width:38px; height:38px; background:#08796f; color:white }
+nav small,.mode { font-size:13px; font-weight:500; letter-spacing:0; color:#247569 }
+nav small { background:#e7f5f1; padding:1px 8px; border-radius:6px }
+.mode { margin-left:auto }
+.intro { position:relative; margin:35px 0 26px }
+.intro svg { position:absolute; right:0; top:0; width:32%; stroke:#289889; stroke-width:1.2; fill:none; opacity:.6; mask-image:linear-gradient(90deg,transparent,black 30%,black 80%,transparent) }
+h1,h2,p { margin:0 }
+h1 { font-size:30px; letter-spacing:1px }
+h2 { font-size:19px }
+p,footer,small,.file-info { color:#607682 }
+form,section { background:white; border:1px solid #dde7e8; padding:24px 30px; border-radius:18px; box-shadow:0 4px 14px #23485805; margin-bottom:22px }
+.title,footer { justify-content:space-between }
+button,textarea { font:inherit }
+button { cursor:pointer; color:#08796f; background:none; border:0; padding:5px; font-size:14px }
+button svg { width:16px;height:16px }
+button:enabled:hover { text-decoration:underline }
+.files { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin:20px 0 }
+.files label { min-width:0; background:#f6faf9; border:1px dashed #98bcb7; border-radius:12px; padding:25px 22px; cursor:pointer; position:relative; gap:15px; color:#13786f }
+.files label:hover,.files label:focus-within { border:1px solid #08796f }
+input { position:absolute; opacity:0; inset:0; width:100%; height:100%; cursor:pointer }
+.tile { width:46px; height:50px; background:#dcf2ec; color:#08796f; flex:none }
+.paper .tile { background:#e4edfc; color:#3d65a1 }
+.file-info { flex:1; min-width:0; font-size:13px }
+strong { display:block; font-size:16px; color:#153445; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+label { font-weight:500 }
+.question { position:relative; margin:8px 0 16px }
+textarea { display:block; width:100%; min-height:108px; resize:vertical; padding:12px 15px 28px; border:1px solid #d3dfe4; border-radius:10px; outline-color:#08796f }
+.question small { position:absolute; right:20px; bottom:6px }
+footer { font-size:13px }
+button:disabled { cursor:default }
+footer button { background:#526f77; color:white; border-radius:9px; padding:11px 22px; flex:none; font-size:15px }
+section .title { border-bottom:1px solid #e7eeee; padding-bottom:14px }
+section p,article { padding-top:16px; overflow-wrap:anywhere }
+.empty { justify-content:center; padding:26px 0 10px }
+[role=alert] { color:#aa4133 }
+@media(max-width:700px) {
+  .intro svg,.mode { display:none }
+  .files { grid-template-columns:1fr; gap:10px }
+  form,section,.files label { padding:16px }
+  footer { flex-wrap:wrap }
+  footer button { width:100%; justify-content:center }
+  .intro { margin:20px 0 }
+}
