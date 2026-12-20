@@ -23,20 +23,22 @@ public class MockAsrClient implements AsrClient {
     // 只匹配验收视频提取出的 PCM，忽略 WAV 头中的编码器版本信息
     private static final String SAMPLE = "2b878c78f1997962733f5851695d7d7bb567833326211d98fba933ae4192819f";
     private final ModelCalls calls;
-    private final boolean fail;
+    private final MockScenario.Behavior behavior;
     private final String transcript;
 
-    public MockAsrClient(ModelCalls calls, @Value("${scholarvision.mock.fail-asr:false}") boolean fail)
+    public MockAsrClient(ModelCalls calls, @Value("${scholarvision.mock.fail-asr:false}") boolean fail,
+                         @Value("${scholarvision.mock.asr.scenario:NORMAL}") MockScenario scenario,
+                         @Value("${scholarvision.mock.asr.delay-ms:0}") long delayMs)
             throws IOException {
         this.calls = calls;
-        this.fail = fail;
+        behavior = new MockScenario.Behavior(fail ? MockScenario.ALWAYS_FAIL : scenario, delayMs);
         transcript = new ClassPathResource("mock/report.txt").getContentAsString(UTF_8).strip();
     }
 
     @Override
     public String transcribe(Path audio) {
         calls.recordAsr();
-        if (fail) throw new BusinessException(BAD_GATEWAY, "ASR_FAILED", "模拟语音识别失败");
+        if (behavior.emptyOrThrow("ASR_FAILED", "模拟语音识别失败")) return "";
         try (var input = AudioSystem.getAudioInputStream(audio.toFile())) {
             var hash = MessageDigest.getInstance("SHA-256");
             new DigestInputStream(input, hash).transferTo(OutputStream.nullOutputStream());

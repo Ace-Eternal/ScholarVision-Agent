@@ -1,6 +1,7 @@
 package com.scholarvision;
 
 import com.scholarvision.client.ModelCalls;
+import com.scholarvision.client.mock.MockScenario;
 import com.scholarvision.client.mock.MockAsrClient;
 import com.scholarvision.client.mock.MockLlmClient;
 import com.scholarvision.exception.BusinessException;
@@ -24,7 +25,8 @@ class MockFailureTest {
         var calls = new ModelCalls();
         var service = new ReportService(null, new FileStorageService(dir.toString()),
                 new AudioExtractor(new ObjectMapper()), new PdfTextExtractor(),
-                new MockAsrClient(calls, failAsr), new MockLlmClient(calls, !failAsr, 0), calls);
+                new MockAsrClient(calls, failAsr, MockScenario.NORMAL, 0),
+                new MockLlmClient(calls, !failAsr, 0, MockScenario.NORMAL), calls);
         Path samples = Path.of("../fixtures/v0.1");
         var video = new MockMultipartFile("video", "report.mp4", "video/mp4",
                 Files.readAllBytes(samples.resolve("report.mp4")));
