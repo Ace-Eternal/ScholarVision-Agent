@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 public class Report {
     @TableId(type = IdType.AUTO)
     public Long id;
+    public Long userId;
     public String videoName;
     public String videoPath;
     public String paperName;

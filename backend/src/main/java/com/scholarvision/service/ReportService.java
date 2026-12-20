@@ -47,17 +47,17 @@ public class ReportService {
         this.timings = timings;
     }
 
-    public ReportDetailVO createReport(MultipartFile video, MultipartFile paper, String question) {
-        return timings.measure("serviceMs", () -> generate(video, paper, question.strip()));
+    public ReportDetailVO createReport(MultipartFile video, MultipartFile paper, String question, long userId) {
+        return timings.measure("serviceMs", () -> generate(video, paper, question.strip(), userId));
     }
 
-    private ReportDetailVO generate(MultipartFile video, MultipartFile paper, String question) {
+    private ReportDetailVO generate(MultipartFile video, MultipartFile paper, String question, long userId) {
         if (question.isEmpty() || question.length() > 500) {
             throw new BusinessException(BAD_REQUEST, "INVALID_QUESTION", "请填写 1 到 500 个字符的问题");
         }
         validate(video, ".mp4", 50);
         validate(paper, ".pdf", 10);
-        var dir = timings.measure("storageMs", () -> storage.save(video, paper));
+        var dir = timings.measure("storageMs", () -> storage.save(video, paper, userId));
         try {
             var mp4 = dir.resolve("video.mp4");
             var wav = dir.resolve("audio.wav");
@@ -77,6 +77,7 @@ public class ReportService {
                 throw new BusinessException(BAD_GATEWAY, "LLM_FAILED", "未获得有效回答");
             }
             Report report = new Report();
+            report.userId = userId;
             report.question = question;
             report.videoName = video.getOriginalFilename();
             report.paperName = paper.getOriginalFilename();
@@ -118,8 +119,9 @@ public class ReportService {
         }
     }
 
-    public ReportDetailVO getReport(long id) {
-        Report report = mapper.selectById(id);
+    public ReportDetailVO getReport(long id, long userId) {
+        // 他人、无主和不存在的报告统一按未找到处理。
+        Report report = mapper.selectOne(new QueryWrapper<Report>().eq("id", id).eq("user_id", userId));
         if (report == null) {
             throw new BusinessException(NOT_FOUND, "REPORT_NOT_FOUND", "未找到指定报告");
         }
@@ -127,10 +129,11 @@ public class ReportService {
         return ReportDetailVO.from(report, null, prompt, calls.snapshot());
     }
 
-    public List<ReportListVO> listReports() {
+    public List<ReportListVO> listReports(long userId) {
         // 历史列表不加载论文、转写和回答等长文本
         var query = new QueryWrapper<Report>()
                 .select("id", "video_name", "paper_name", "question", "analysis_mode", "created_at")
+                .eq("user_id", userId)
                 .orderByDesc("created_at", "id");
         return mapper.selectList(query).stream().map(ReportListVO::from).toList();
     }

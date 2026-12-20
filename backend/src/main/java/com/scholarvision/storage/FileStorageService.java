@@ -24,8 +24,9 @@ public class FileStorageService {
         root = Path.of(storage).toAbsolutePath().normalize();
     }
 
-    public Path save(MultipartFile video, MultipartFile paper) {
-        Path day = root.resolve("reports").resolve(LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE));
+    public Path save(MultipartFile video, MultipartFile paper, long userId) {
+        Path day = root.resolve("users").resolve(Long.toString(userId))
+                .resolve(LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE));
         Path dir = day.resolve(UUID.randomUUID().toString());
         boolean created = false;
         try {

@@ -17,7 +17,12 @@ public class GlobalExceptionHandler {
         this.calls = calls;
     }
 
-    record Failure(String code, String message, ModelCalls.Counts calls) {}
+    public record Failure(String code, String message, ModelCalls.Counts calls) {}
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    ResponseEntity<Failure> invalidJson() {
+        return ResponseEntity.badRequest().body(new Failure("INVALID_JSON", "请求内容格式错误", calls.snapshot()));
+    }
 
     @ExceptionHandler(DataAccessException.class)
     ResponseEntity<Failure> databaseError() {

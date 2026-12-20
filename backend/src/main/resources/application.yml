@@ -4,6 +4,12 @@ server:
   address: 127.0.0.1
   port: 8080
 spring:
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  data:
+    redis:
+      connect-timeout: 2s
+      timeout: 2s
   config:
     import: optional:file:../.local/application.properties
   datasource:
@@ -14,6 +20,10 @@ spring:
       max-file-size: 50MB
       max-request-size: 64MB
 scholarvision:
+  auth:
+    session-seconds: 1800
+    failure-seconds: 600
+    prefix: sv
   mock:
     fail-asr: ${SV_MOCK_FAIL_ASR:false}
     fail-llm: ${SV_MOCK_FAIL_LLM:false}

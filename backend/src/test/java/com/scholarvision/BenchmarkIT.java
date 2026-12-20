@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import javax.sql.DataSource;
@@ -39,7 +40,7 @@ class BenchmarkIT {
     private final String run = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
             + "_" + UUID.randomUUID().toString().substring(0, 8);
     private final String database = "sv_bench_" + run;
-    private final Path out = Path.of("../.local/benchmarks/v0.2", run).toAbsolutePath().normalize();
+    private final Path out = Path.of("../.local/benchmarks/v0.2a", run).toAbsolutePath().normalize();
     private final List<ObjectNode> rows = new ArrayList<>();
     private final int count = Boolean.getBoolean("bench.smoke") ? 1 : 5;
 
@@ -49,7 +50,7 @@ class BenchmarkIT {
         System.out.println("实验目录 " + out);
         var config = json.createObjectNode().put("runId", run).put("database", database)
                 .put("java", System.getProperty("java.version")).put("os", System.getProperty("os.name"))
-                .put("version", "V0.2").put("sampleId", "sample-001").put("question", QUESTION)
+                .put("version", "V0.2a").put("sampleId", "sample-001").put("question", QUESTION)
                 .put("video", SAMPLE.resolve("report.mp4").toString())
                 .put("paper", SAMPLE.resolve("paper-v1.pdf").toString())
                 .put("videoSha256", digest("report.mp4")).put("paperSha256", digest("paper-v1.pdf"))
@@ -91,6 +92,7 @@ class BenchmarkIT {
                 "--spring.datasource.url=jdbc:mysql://127.0.0.1:3306/" + database
                         + "?createDatabaseIfNotExist=true&connectionTimeZone=LOCAL",
                 "--scholarvision.storage=" + out.resolve("files"),
+                "--scholarvision.auth.prefix=" + database,
                 "--scholarvision.mock.fail-asr=false", "--scholarvision.mock.fail-llm=false",
                 "--scholarvision.mock.asr.scenario=" + asr, "--scholarvision.mock.llm.scenario=" + llm,
                 "--scholarvision.mock.asr.delay-ms=" + (name.equals("parallel") ? 100 : 0),
@@ -102,7 +104,7 @@ class BenchmarkIT {
             assertThat(db.queryForObject("SELECT DATABASE()", String.class)).isEqualTo(database);
             new ResourceDatabasePopulator(new FileSystemResource("../database/schema.sql"))
                     .execute(app.getBean(DataSource.class));
-            var client = RestClient.create("http://127.0.0.1:" + app.getWebServer().getPort());
+            var client = authenticatedClient(app.getWebServer().getPort());
             var batch = new Batch(name, asr, llm, delay, client, db);
             if (delay > 0) {
                 check(batch, "warmup", 0, null);
@@ -114,7 +116,19 @@ class BenchmarkIT {
                 check(batch, "fault", 1, error);
                 check(batch, "fault", 2, name.endsWith("FAIL_FIRST") ? null : error);
             }
+            client.post().uri("/api/user/logout").retrieve().toBodilessEntity();
         }
+    }
+
+    // 每组独立用户，注册与登录均在计时前完成，不写入原始报告。
+    private RestClient authenticatedClient(int port) {
+        var client = RestClient.create("http://127.0.0.1:" + port);
+        var credentials = Map.of("username", "bench_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12),
+                "password", UUID.randomUUID().toString());
+        client.post().uri("/api/user/register").body(credentials).retrieve().toBodilessEntity();
+        var login = client.post().uri("/api/user/login").body(credentials).retrieve().body(JsonNode.class);
+        return client.mutate().defaultHeaders(headers -> headers.setBearerAuth(login.required("token").asText()))
+                .build();
     }
 
     private record Batch(String name, String asr, String llm, int delay, RestClient client, JdbcTemplate db) {
