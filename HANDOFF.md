@@ -2,7 +2,7 @@
 
 2026-12-20 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
-**当前到 [V0.2a Step 5 方案设计](docs/learn/v0.2a/step5.md)。** 用户直接进入设计，未进行本版双浏览器实测，账号与 Redis 尚未接入。V0.2 已通过 Step 8，Step 7 跳过，Step 9 面试提前结束。
+**V0.2a Step 6 编码与本地回归已完成。** 下一步是 Step 7 只读复盘。先读[运行与迁移](docs/learn/v0.2a/run.md)和[验证记录](verification.md)。旧开发库未升级，新版联调仅用隔离库。
 
 ## 给下一台电脑上的 Codex
 
@@ -10,7 +10,7 @@
 
 ## 通过 GitHub 交接
 
-**换机前先核对未提交文件。** 在仓库根目录执行 `git status -sb` 和 `git log --oneline origin/main..HEAD`。本次学习目录重组、复习卡和交接更新仍在工作区，单独 push 不会同步未提交内容。需同步时先检查并提交相关文件，再由用户推送。记录 `git rev-parse --short HEAD` 供新机核对。
+**换机前先核对未提交文件。** 在仓库根目录执行 `git status -sb` 和 `git log --oneline origin/main..HEAD`。检查后由用户推送，记录 `git rev-parse --short HEAD` 供新机核对。Git 不同步本机 Redis、MySQL 库及实验目录。
 
 **新电脑首次克隆**，在目标父目录打开 PowerShell：
 
@@ -25,10 +25,10 @@ git rev-parse --short HEAD
 ## 换机启动清单
 
 1. 安装 Git、JDK 21、Node.js 22.12+、MySQL 8、FFmpeg 与 ffprobe。旧机参考为 Windows、Java 21.0.13.1、Maven 3.9.11、Node 22.22.0、MySQL 8.0.43、FFmpeg 9.1。保留旧 JDK 也可以，确认 JAVA_HOME 和 Maven 实际使用 21。仓库有 Maven Wrapper，首次下载构建依赖需联网或已有缓存。
-2. 从仓库根目录按 [README 首次初始化](README.md#首次初始化) 创建 `scholarvision` 和 `scholarvision_test`，分别运行 [database/schema.sql](database/schema.sql)。测试库的 reports 表须为空。默认连 127.0.0.1:3306。测试库连接在集成测试中单独指定，换端口时也要核对。
+2. 准备 Redis（默认 127.0.0.1:6379）和 MySQL（默认 127.0.0.1:3306）。新库按 [README 首次初始化](README.md#首次初始化) 执行 schema.sql。已有旧库请在隔离副本执行增量迁移。集成测试需要 Redis 和本地建库权限，自动创建随机测试库。
 3. 在根目录创建 `.local/application.properties`，用新机 MySQL 账号填写 `spring.datasource.username` 和 `spring.datasource.password`，一行一项。也可设置环境变量 SPRING_DATASOURCE_USERNAME、SPRING_DATASOURCE_PASSWORD。不要把凭据写入 Git。无需模型密钥。
 4. 在 backend 目录执行 `.\mvnw.cmd package`，通过后执行 `.\mvnw.cmd spring-boot:run`。另一终端在 frontend 目录执行 `npm ci`、`npm run build`、`npm run dev`。macOS/Linux 使用 `./mvnw`。两端启动目录会影响配置及默认文件位置。
-5. 打开 [前端](http://127.0.0.1:5173/) 和 [后端列表](http://127.0.0.1:8080/api/reports)。新库返回 [] 属正常现象。使用 [样本目录](fixtures/v0.1/) 的 report.mp4 和 paper-v1.pdf，问“视频与论文是否一致？”，点击“开始模拟分析”。记下新 ID，换 paper-v2.pdf 重提。展开提示词比较 84 和 82，再重启后端并按 ID 查看详情。
+5. 打开 [前端](http://127.0.0.1:5173/) 注册并登录，使用[固定样本](fixtures/v0.1/) 分别提交两版论文。匿名打开后端列表应返回 401。浏览器刷新后需重新登录，另一个账号看不到前一个账号的历史。
 
 ### 代码、样本与历史数据的区别
 
@@ -36,7 +36,11 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。Step 8
 
 如需原样保留旧历史，在旧机根目录执行 `mysqldump -u root -p --single-transaction --no-tablespaces --result-file=scholarvision.sql scholarvision`，另行带走导出文件和完整的 storage/。只在新机空开发库执行 `mysql -u root -p scholarvision` 后输入 `SOURCE scholarvision.sql`，不要覆盖已有库或导入测试库。将 storage/ 放回仓库根目录或设置 SV_STORAGE 指向复制后的根目录。导出文件另行保管，不要提交。此次未导出数据库。
 
-## V0.2 · 当前交接基线
+## V0.2a · 当前交接基线
+
+后端、SQL 和回归见 83767cf，前端账号流程见 d009f06。启动时确认前后端版本匹配。开发机的 5173 和 8080 由旧进程占用，本轮使用独立的 18124、18123 和临时 Redis 16381。临时服务不保证重启后仍在。未推送远程。
+
+## V0.2 · 历史基线
 
 - 实现提交依次为 `c89285f`（模拟场景）、`13d4537`（请求计时）、`0954456`（自动化实验）。含实验的打包测试 14 项通过。[验收记录](verification.md) 对应 `8035041`。
 - Step 8 独立运行 `20261220_162045_951e79b5`。200 和 1000 ms 两组各预热一次、串行五次。HTTP 中位数 422.58 和 1252.82 ms，LLM 中位数 206.94 和 1010.81 ms。共 26 次请求，16 条成功报告，10 次预期失败均未落库。仅验证模拟链路，未评估真实模型质量或稳定 P99。
@@ -65,4 +69,4 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。Step 8
 
 ## 后续顺序
 
-等待用户发出 [V0.2a Step 6](ScholarVision-Roadmap.md#sv-0-2a) 指令。改动前用隔离副本记录旧版两个独立浏览器的同名文件实验。随后分两批实现账号会话、文件和报告归属，保留旧无主资料隔离，按设计表验证。
+按 [V0.2a Step 7](ScholarVision-Roadmap.md#sv-0-2a) 复盘令牌签发、身份恢复、归属查询和退出撤销。Step 6 的开发回归单独记录，不替代 Step 8 正式验收。
