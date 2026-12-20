@@ -14,6 +14,10 @@ spring:
       max-file-size: 50MB
       max-request-size: 64MB
 scholarvision:
+  mock:
+    fail-asr: ${SV_MOCK_FAIL_ASR:false}
+    fail-llm: ${SV_MOCK_FAIL_LLM:false}
+    delay-ms: ${SV_MOCK_DELAY_MS:0}
   storage: ${SV_STORAGE:../storage}
 mybatis-plus:
   configuration:
