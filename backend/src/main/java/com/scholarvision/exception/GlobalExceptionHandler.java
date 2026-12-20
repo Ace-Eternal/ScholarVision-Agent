@@ -1,6 +1,7 @@
 package com.scholarvision.exception;
 
 import com.scholarvision.client.ModelCalls;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -17,6 +18,12 @@ public class GlobalExceptionHandler {
     }
 
     record Failure(String code, String message, ModelCalls.Counts calls) {}
+
+    @ExceptionHandler(DataAccessException.class)
+    ResponseEntity<Failure> databaseError() {
+        return ResponseEntity.internalServerError()
+                .body(new Failure("DATABASE_ERROR", "数据库操作异常，请检查连接并刷新历史记录", calls.snapshot()));
+    }
 
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<Failure> handle(BusinessException error) {

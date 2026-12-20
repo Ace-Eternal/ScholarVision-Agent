@@ -23,6 +23,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -30,11 +32,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:mysql://127.0.0.1:3306/scholarvision_test")
 @AutoConfigureMockMvc
+@Transactional
 class MaterialUploadTest {
     private static final Path SAMPLE = Path.of("../fixtures/v0.1");
     @TempDir static Path root;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate db;
     @MockitoSpyBean AsrClient asr;
     @MockitoSpyBean LlmClient llm;
 
@@ -53,12 +57,12 @@ class MaterialUploadTest {
     private JsonNode submit(String filename) throws Exception {
         var result = mvc.perform(request(Files.readAllBytes(SAMPLE.resolve(filename)))
                         .param("question", " 提升多少个百分点？ "))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.analysisMode").value("MOCK"))
                 .andExpect(jsonPath("$.calls.asr").value(1))
                 .andExpect(jsonPath("$.calls.llm").value(1))
                 .andExpect(jsonPath("$.question").value("提升多少个百分点？"))
-                .andExpect(jsonPath("$.id").doesNotExist()).andReturn();
+                .andExpect(jsonPath("$.id").isNumber()).andReturn();
         var body = json.readTree(result.getResponse().getContentAsByteArray());
         assertThat(root.resolve(body.get("paperPath").asText())).hasSameBinaryContentAs(SAMPLE.resolve(filename));
         assertThat(root.resolve(body.get("videoPath").asText())).hasSameBinaryContentAs(SAMPLE.resolve("report.mp4"));
@@ -74,6 +78,18 @@ class MaterialUploadTest {
     void sameNamesDifferentDocuments() throws Exception {
         var first = submit("paper-v1.pdf");
         var second = submit("paper-v2.pdf");
+        long id = first.get("id").asLong();
+        assertThat(id).isPositive().isLessThan(second.get("id").asLong());
+        assertThat(db.queryForObject("SELECT answer FROM reports WHERE id=?", String.class, id))
+                .isEqualTo(first.get("answer").asText());
+        var response = mvc.perform(get("/api/reports/{id}", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.calls.asr").value(0))
+                .andExpect(jsonPath("$.calls.llm").value(0)).andReturn();
+        var detail = json.readTree(response.getResponse().getContentAsByteArray());
+        for (String field : new String[]{"id","question","paperText","transcript","answer","analysisMode",
+                "createdAt","videoPath","paperPath","audioPath","prompt"}) {
+            assertThat(detail.get(field)).isEqualTo(first.get(field));
+        }
         assertThat(first.get("paperPath")).isNotEqualTo(second.get("paperPath"));
         String original = first.get("paperText").asText();
         assertThat(original).contains("100", "80", "84", "实验结果");
@@ -92,11 +108,16 @@ class MaterialUploadTest {
     @Test
     void historyDoesNotInvokeModels() throws Exception {
         mvc.perform(get("/api/reports")).andExpect(status().isOk());
+        mvc.perform(get("/api/reports/0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/reports/invalid")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/reports/9223372036854775807")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("REPORT_NOT_FOUND"));
         verifyNoInteractions(asr, llm);
     }
 
     @Test
     void rejectsInvalidRequestsAndRemovesPartialFiles() throws Exception {
+        Integer rows = db.queryForObject("SELECT COUNT(*) FROM reports", Integer.class);
         long before;
         try (var files = Files.walk(root)) {
             before = files.filter(Files::isRegularFile).count();
@@ -112,6 +133,7 @@ class MaterialUploadTest {
         mvc.perform(request(new byte[]{1}).param("question", "a".repeat(501))).andExpect(status().isBadRequest());
         mvc.perform(multipart("/api/reports")).andExpect(status().isBadRequest());
         mvc.perform(request(new byte[]{1}).file("paper", new byte[]{2})).andExpect(status().isBadRequest());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM reports", Integer.class)).isEqualTo(rows);
         try (var files = Files.walk(root)) {
             assertThat(files.filter(Files::isRegularFile).count()).isEqualTo(before);
         }

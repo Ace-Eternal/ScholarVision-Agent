@@ -4,7 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.scholarvision.entity.Report;
 import com.scholarvision.mapper.ReportMapper;
 import com.scholarvision.vo.ReportListVO;
-import com.scholarvision.vo.MaterialPreview;
+import com.scholarvision.vo.ReportDetailVO;
+import java.time.LocalDateTime;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.dao.DataAccessException;
 import com.scholarvision.exception.BusinessException;
 import com.scholarvision.storage.FileStorageService;
 import com.scholarvision.media.AudioExtractor;
@@ -41,7 +45,7 @@ public class ReportService {
         this.calls = calls;
     }
 
-    public MaterialPreview prepare(MultipartFile video, MultipartFile paper, String question) {
+    public ReportDetailVO createReport(MultipartFile video, MultipartFile paper, String question) {
         question = question.strip();
         if (question.isEmpty() || question.length() > 500) {
             throw new BusinessException(BAD_REQUEST, "INVALID_QUESTION", "请填写 1 到 500 个字符的问题");
@@ -67,9 +71,28 @@ public class ReportService {
             if (answer == null || answer.isBlank()) {
                 throw new BusinessException(BAD_GATEWAY, "LLM_FAILED", "未获得有效回答");
             }
-            return new MaterialPreview(question, video.getOriginalFilename(), paper.getOriginalFilename(),
-                    storage.relative(mp4), storage.relative(document), storage.relative(wav), seconds, text,
-                    transcript, prompt, answer, "MOCK", calls.snapshot());
+            Report report = new Report();
+            report.question = question;
+            report.videoName = video.getOriginalFilename();
+            report.paperName = paper.getOriginalFilename();
+            report.videoPath = storage.relative(mp4);
+            report.paperPath = storage.relative(document);
+            report.audioPath = storage.relative(wav);
+            report.transcript = transcript;
+            report.paperText = text;
+            report.answer = answer;
+            report.analysisMode = "MOCK";
+            report.createdAt = LocalDateTime.now().withNano(0);
+            if (mapper.insert(report) != 1) {
+                throw new BusinessException(INTERNAL_SERVER_ERROR, "DATABASE_ERROR", "报告写入失败");
+            }
+            return ReportDetailVO.from(report, seconds, prompt, calls.snapshot());
+        } catch (DataAccessException ex) {
+            // 只有明确未写入时才清理原件，连接中途断开时提交状态可能未知
+            if (ex instanceof DataIntegrityViolationException || ex instanceof CannotGetJdbcConnectionException) {
+                storage.discard(dir);
+            }
+            throw ex;
         } catch (RuntimeException ex) {
             storage.discard(dir);
             throw ex;
@@ -82,9 +105,21 @@ public class ReportService {
             throw new BusinessException(PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE", extension + " 文件不能超过 " + limit + " MiB");
         }
         String name = file.getOriginalFilename();
+        if (name != null && name.length() > 255) {
+            throw new BusinessException(BAD_REQUEST, "INVALID_FILENAME", "文件名不能超过 255 个字符");
+        }
         if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(extension)) {
             throw new BusinessException(UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_FILE_TYPE", "请上传 MP4 视频和 PDF 论文");
         }
+    }
+
+    public ReportDetailVO getReport(long id) {
+        Report report = mapper.selectById(id);
+        if (report == null) {
+            throw new BusinessException(NOT_FOUND, "REPORT_NOT_FOUND", "未找到指定报告");
+        }
+        String prompt = ReportPrompt.build(report.transcript, report.paperText, report.question);
+        return ReportDetailVO.from(report, null, prompt, calls.snapshot());
     }
 
     public List<ReportListVO> listReports() {

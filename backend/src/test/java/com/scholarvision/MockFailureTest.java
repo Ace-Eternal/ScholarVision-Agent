@@ -30,7 +30,7 @@ class MockFailureTest {
                 Files.readAllBytes(samples.resolve("report.mp4")));
         var paper = new MockMultipartFile("paper", "paper.pdf", "application/pdf",
                 Files.readAllBytes(samples.resolve("paper-v1.pdf")));
-        assertThatThrownBy(() -> service.prepare(video, paper, "视频与论文是否一致？"))
+        assertThatThrownBy(() -> service.createReport(video, paper, "视频与论文是否一致？"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("code").isEqualTo(failAsr ? "ASR_FAILED" : "LLM_FAILED");
         assertThat(calls.snapshot()).isEqualTo(new ModelCalls.Counts(1, failAsr ? 0 : 1));
