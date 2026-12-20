@@ -52,6 +52,15 @@ class MaterialUploadTest extends AuthenticatedMvcTestBase {
     }
 
     private JsonNode submit(String filename) throws Exception {
+        // 音轨只在处理期间存在，在交给 ASR 时校验实际编码。
+        doAnswer(call -> {
+            Path path = call.getArgument(0);
+            var format = AudioSystem.getAudioFileFormat(path.toFile()).getFormat();
+            assertThat(format.getSampleRate()).isEqualTo(16000);
+            assertThat(format.getChannels()).isEqualTo(1);
+            assertThat(format.getSampleSizeInBits()).isEqualTo(16);
+            return call.callRealMethod();
+        }).when(asr).transcribe(any());
         var result = mvc.perform(request(Files.readAllBytes(SAMPLE.resolve(filename)))
                         .param("question", " 提升多少个百分点？ "))
                 .andExpect(status().isCreated())
@@ -68,10 +77,8 @@ class MaterialUploadTest extends AuthenticatedMvcTestBase {
                 body.get("id").asLong(), owner(username));
         assertThat(root.resolve(paths.get("paper_path").toString())).hasSameBinaryContentAs(SAMPLE.resolve(filename));
         assertThat(root.resolve(paths.get("video_path").toString())).hasSameBinaryContentAs(SAMPLE.resolve("report.mp4"));
-        var wav = AudioSystem.getAudioFileFormat(root.resolve(paths.get("audio_path").toString()).toFile());
-        assertThat(wav.getFormat().getSampleRate()).isEqualTo(16000);
-        assertThat(wav.getFormat().getChannels()).isEqualTo(1);
-        assertThat(wav.getFormat().getSampleSizeInBits()).isEqualTo(16);
+        assertThat(paths.get("audio_path")).isEqualTo("");
+        assertThat(root.resolve("tmp")).isEmptyDirectory();
         assertThat(body.get("audioSeconds").asDouble()).isCloseTo(70, within(0.1));
         return body;
     }

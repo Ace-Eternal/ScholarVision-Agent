@@ -11,11 +11,8 @@ import com.scholarvision.mapper.VideoMapper;
 import com.scholarvision.media.AudioExtractor;
 import com.scholarvision.media.PdfTextExtractor;
 import com.scholarvision.storage.FileStorageService;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import com.scholarvision.storage.FileStorageService.Original;
+import com.scholarvision.storage.FileStorageService.Work;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -130,34 +127,16 @@ public class MaterialService {
     public Card upload(Kind kind, MultipartFile file, long user) {
         kind.validate(file);
         boolean video = kind == Kind.VIDEO;
-        Path dir = storage.save(video ? file : null, video ? null : file, user);
-        Path path = dir.resolve(video ? "video.mp4" : "paper.pdf");
-        Original original;
-        try {
-            if (video) audio.inspect(path);
-            else pdf.extract(path);
-            original = describe(file.getOriginalFilename(), path);
-        } catch (RuntimeException ex) {
-            storage.discard(dir);
-            throw ex;
-        }
-        // 提交结果未知时不删除原件，避免已提交的引用失效。
-        Material saved = transactions.execute(status -> register(kind, user, original));
-        if (!saved.filePath.equals(original.relative)) storage.discard(dir);
-        return Card.from(saved);
-    }
-
-    private record Original(String name, String relative, long size, byte[] digest) {}
-
-    private Original describe(String name, Path path) {
-        try (var stream = Files.newInputStream(path)) {
-            var digest = MessageDigest.getInstance("SHA-256");
-            byte[] buffer = new byte[65536];
-            int length;
-            while ((length = stream.read(buffer)) != -1) digest.update(buffer, 0, length);
-            return new Original(name, storage.relative(path), Files.size(path), digest.digest());
-        } catch (IOException | NoSuchAlgorithmException ex) {
-            throw new BusinessException(INTERNAL_SERVER_ERROR, "MATERIAL_READ_FAILED", "读取资料原件失败");
+        try (Work work = storage.begin(user)) {
+            Original original = work.write(file, video);
+            if (video) audio.inspect(original.path());
+            else pdf.extract(original.path());
+            return transactions.execute(status -> {
+                work.enlist();
+                Material saved = register(kind, user, original);
+                work.adopt(saved.filePath);
+                return Card.from(saved);
+            });
         }
     }
 
@@ -165,23 +144,22 @@ public class MaterialService {
         // 表名仅由枚举决定。唯一键冲突时保留首个文件名和路径，当前读获取并发提交的资料。
         jdbc.update("INSERT INTO " + kind.table + " (user_id,file_name,file_path,size_bytes,sha256,created_at) "
                         + "VALUES (?,?,?,?,?,CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE id=id",
-                user, original.name, original.relative, original.size, original.digest);
-        return kind == Kind.VIDEO ? byDigest(videos, user, original.digest) : byDigest(papers, user, original.digest);
+                user, original.name(), original.reference(), original.size(), original.digest());
+        return kind == Kind.VIDEO ? byDigest(videos, user, original.digest()) : byDigest(papers, user, original.digest());
     }
 
     private <T extends Material> T byDigest(BaseMapper<T> mapper, long user, byte[] digest) {
         return mapper.selectOne(new QueryWrapper<T>().eq("user_id", user).eq("sha256", digest).last("FOR UPDATE"));
     }
 
-    void saveReport(Report report, Path video, Path paper) {
+    void saveReport(Report report, Work work, Original mp4, Original pdfFile) {
         if (report.videoId != null) {
             insert(report);
             return;
         }
-        Original mp4 = describe(report.videoName, video);
-        Original pdfFile = describe(report.paperName, paper);
         // 文件处理和模型调用均在事务外。资料引用与报告同步提交，提交后才可删除重复副本。
         transactions.executeWithoutResult(status -> {
+            work.enlist();
             Material v = register(Kind.VIDEO, report.userId, mp4);
             Material p = register(Kind.PAPER, report.userId, pdfFile);
             report.videoId = v.id;
@@ -189,9 +167,9 @@ public class MaterialService {
             report.paperId = p.id;
             report.paperPath = p.filePath;
             insert(report);
+            work.adopt(v.filePath);
+            work.adopt(p.filePath);
         });
-        if (!mp4.relative.equals(report.videoPath)) storage.discardCopy(video);
-        if (!pdfFile.relative.equals(report.paperPath)) storage.discardCopy(paper);
     }
 
     private void insert(Report report) {

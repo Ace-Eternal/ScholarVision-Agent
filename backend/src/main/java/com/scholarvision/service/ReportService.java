@@ -11,21 +11,21 @@ import com.scholarvision.media.AudioExtractor;
 import com.scholarvision.media.PdfTextExtractor;
 import com.scholarvision.service.MaterialService.Kind;
 import com.scholarvision.storage.FileStorageService;
+import com.scholarvision.storage.FileStorageService.Original;
+import com.scholarvision.storage.FileStorageService.Work;
 import com.scholarvision.vo.ReportDetailVO;
 import com.scholarvision.vo.ReportListVO;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
-import org.springframework.dao.DataAccessException;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.TransactionException;
 import org.springframework.web.multipart.MultipartFile;
 import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class ReportService {
+    private record Inputs(Original video, Original paper) {}
+
     private final ReportMapper mapper;
 
     private final FileStorageService storage;
@@ -58,8 +58,11 @@ public class ReportService {
             Kind.PAPER.validate(paper);
             report.videoName = video.getOriginalFilename();
             report.paperName = paper.getOriginalFilename();
-            Path dir = timings.measure("storageMs", () -> storage.save(video, paper, userId));
-            return generate(report, dir, dir.resolve("video.mp4"), dir.resolve("paper.pdf"));
+            try (Work work = storage.begin(userId)) {
+                Inputs files = timings.measure("storageMs", () ->
+                        new Inputs(work.write(video, true), work.write(paper, false)));
+                return generate(report, work, files);
+            }
         });
     }
 
@@ -72,10 +75,16 @@ public class ReportService {
             report.paperId = paper.id;
             report.videoName = video.fileName;
             report.paperName = paper.fileName;
-            Path mp4 = storage.original(video.filePath, userId);
-            Path document = storage.original(paper.filePath, userId);
-            Path dir = timings.measure("storageMs", () -> storage.save(null, null, userId));
-            return generate(report, dir, mp4, document);
+            report.videoPath = video.filePath;
+            report.paperPath = paper.filePath;
+            try (Work work = storage.begin(userId)) {
+                Inputs files = timings.measure("storageMs", () -> new Inputs(
+                        new Original(video.fileName, video.filePath, video.sizeBytes, video.sha256,
+                                work.read(video.filePath, true)),
+                        new Original(paper.fileName, paper.filePath, paper.sizeBytes, paper.sha256,
+                                work.read(paper.filePath, false))));
+                return generate(report, work, files);
+            }
         });
     }
 
@@ -89,50 +98,34 @@ public class ReportService {
         return report;
     }
 
-    private ReportDetailVO generate(Report report, Path dir, Path mp4, Path document) {
-        double seconds;
-        String prompt;
-        try {
-            var wav = dir.resolve("audio.wav");
-            seconds = timings.measure("audioExtractMs", () -> audio.extract(mp4, wav));
-            String transcript = timings.measure("asrMs", () -> asr.transcribe(wav));
-            if (transcript == null || transcript.isBlank()) {
-                throw new BusinessException(BAD_GATEWAY, "ASR_FAILED", "未获得有效转写");
-            }
-            String text = timings.measure("pdfExtractMs", () -> pdf.extract(document));
-            if (transcript.length() + text.length() > 20000) {
-                throw new BusinessException(UNPROCESSABLE_ENTITY, "MATERIAL_TOO_LONG", "转写和论文合计超过 20000 字符");
-            }
-            prompt = timings.measure("promptBuildMs", () -> ReportPrompt.build(transcript, text, report.question));
-            String answer = timings.measure("llmMs", () -> llm.generate(prompt));
-            if (answer == null || answer.isBlank()) {
-                throw new BusinessException(BAD_GATEWAY, "LLM_FAILED", "未获得有效回答");
-            }
-            report.videoPath = storage.relative(mp4);
-            report.paperPath = storage.relative(document);
-            report.audioPath = storage.relative(wav);
-            report.transcript = transcript;
-            report.paperText = text;
-            report.answer = answer;
-            report.analysisMode = "MOCK";
-            report.createdAt = LocalDateTime.now().withNano(0);
-            timings.measure("dbInsertMs", () -> {
-                materials.saveReport(report, mp4, document);
-                return report.id;
-            });
-        } catch (TransactionException ex) {
-            // 事务提交状态未知时保留文件。
-            throw ex;
-        } catch (DataAccessException ex) {
-            // 只有明确未写入时才清理原件，连接中途断开时提交状态可能未知
-            if (ex instanceof DataIntegrityViolationException || ex instanceof CannotGetJdbcConnectionException) {
-                storage.discard(dir);
-            }
-            throw ex;
-        } catch (RuntimeException ex) {
-            storage.discard(dir);
-            throw ex;
+    private ReportDetailVO generate(Report report, Work work, Inputs files) {
+        Path mp4 = files.video.path();
+        Path document = files.paper.path();
+        Path wav = work.wav();
+        double seconds = timings.measure("audioExtractMs", () -> audio.extract(mp4, wav));
+        String transcript = timings.measure("asrMs", () -> asr.transcribe(wav));
+        if (transcript == null || transcript.isBlank()) {
+            throw new BusinessException(BAD_GATEWAY, "ASR_FAILED", "未获得有效转写");
         }
+        String text = timings.measure("pdfExtractMs", () -> pdf.extract(document));
+        if (transcript.length() + text.length() > 20000) {
+            throw new BusinessException(UNPROCESSABLE_ENTITY, "MATERIAL_TOO_LONG", "转写和论文合计超过 20000 字符");
+        }
+        String prompt = timings.measure("promptBuildMs", () -> ReportPrompt.build(transcript, text, report.question));
+        String answer = timings.measure("llmMs", () -> llm.generate(prompt));
+        if (answer == null || answer.isBlank()) {
+            throw new BusinessException(BAD_GATEWAY, "LLM_FAILED", "未获得有效回答");
+        }
+        report.audioPath = "";
+        report.transcript = transcript;
+        report.paperText = text;
+        report.answer = answer;
+        report.analysisMode = "MOCK";
+        report.createdAt = LocalDateTime.now().withNano(0);
+        timings.measure("dbInsertMs", () -> {
+            materials.saveReport(report, work, files.video, files.paper);
+            return report.id;
+        });
         return ReportDetailVO.from(report, seconds, prompt, calls.snapshot());
     }
 

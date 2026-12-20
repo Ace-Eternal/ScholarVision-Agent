@@ -24,7 +24,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(new Failure("INVALID_JSON", "请求内容格式错误", calls.snapshot()));
     }
 
-    @ExceptionHandler(DataAccessException.class)
+    @ExceptionHandler({DataAccessException.class, org.springframework.transaction.TransactionException.class})
     ResponseEntity<Failure> databaseError() {
         return ResponseEntity.internalServerError()
                 .body(new Failure("DATABASE_ERROR", "数据库操作异常，请检查连接并刷新历史记录", calls.snapshot()));

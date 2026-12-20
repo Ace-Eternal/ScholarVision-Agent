@@ -1,74 +1,213 @@
 package com.scholarvision.storage;
 
 import com.scholarvision.exception.BusinessException;
+import io.minio.GetObjectArgs;
+import io.minio.MinioClient;
+import io.minio.RemoveObjectArgs;
+import io.minio.UploadObjectArgs;
+import io.minio.errors.ErrorResponseException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.FileSystemUtils;
 import org.springframework.web.multipart.MultipartFile;
-import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class FileStorageService {
     private static final Logger log = LoggerFactory.getLogger(FileStorageService.class);
     private final Path root;
+    private final MinioClient client;
+    private final String bucket;
+    private final String prefix;
+    private final boolean remote;
 
-    public FileStorageService(@Value("${scholarvision.storage}") String storage) {
+    public FileStorageService(String storage) {
+        this(storage, "local", "", "", "", "");
+    }
+
+    @Autowired
+    public FileStorageService(@Value("${scholarvision.storage}") String storage,
+                              @Value("${scholarvision.backend:local}") String backend,
+                              @Value("${scholarvision.minio.endpoint:}") String endpoint,
+                              @Value("${scholarvision.minio.bucket:}") String bucket,
+                              @Value("${scholarvision.minio.access-key:}") String access,
+                              @Value("${scholarvision.minio.secret-key:}") String secret) {
         root = Path.of(storage).toAbsolutePath().normalize();
-    }
-
-    // 复用已有资料时仍按分析分配独立目录，避免并发写同一个 WAV。
-    public Path save(MultipartFile video, MultipartFile paper, long userId) {
-        Path day = root.resolve("users").resolve(Long.toString(userId))
-                .resolve(LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE));
-        Path dir = day.resolve(UUID.randomUUID().toString());
-        boolean created = false;
-        try {
-            Files.createDirectories(day);
-            Files.createDirectory(dir);
-            created = true;
-            if (video != null) video.transferTo(dir.resolve("video.mp4"));
-            if (paper != null) paper.transferTo(dir.resolve("paper.pdf"));
-            return dir;
-        } catch (IOException | RuntimeException ex) {
-            if (created) discard(dir);
-            log.error("原件保存失败 {}", dir, ex);
-            throw new BusinessException(INTERNAL_SERVER_ERROR, "FILE_STORAGE_FAILED", "无法保存上传文件");
+        remote = switch (backend) {
+            case "local" -> false;
+            case "minio" -> true;
+            default -> throw new IllegalArgumentException("未知存储后端");
+        };
+        this.bucket = bucket;
+        prefix = "minio://" + bucket + "/";
+        if (remote || !endpoint.isBlank()) {
+            if (bucket.isBlank() || access.isBlank() || secret.isBlank() || endpoint.isBlank()) {
+                throw new IllegalArgumentException("请配置 MinIO 端点、桶和凭据");
+            }
+            client = MinioClient.builder().endpoint(endpoint).credentials(access, secret).build();
+            client.setTimeout(3000, 30000, 30000);
+        } else {
+            client = null;
         }
     }
 
-    public String relative(Path file) {
-        return root.relativize(file).toString().replace('\\', '/');
-    }
+    public record Original(String name, String reference, long size, byte[] digest, Path path) {}
 
-    public Path original(String relative, long userId) {
-        Path path = root.resolve(relative).normalize();
-        if (!path.startsWith(root.resolve("users").resolve(Long.toString(userId))) || !Files.isRegularFile(path)) {
-            throw new BusinessException(INTERNAL_SERVER_ERROR, "MATERIAL_MISSING", "资料原件不可用");
-        }
-        return path;
-    }
-
-    public void discardCopy(Path file) {
+    public Work begin(long user) {
         try {
-            Files.deleteIfExists(file);
+            Path temp = Files.createDirectories(root.resolve("tmp"));
+            return new Work(user, Files.createTempDirectory(temp, "analysis-"));
         } catch (IOException ex) {
-            log.warn("未能清理重复上传副本 {}", file, ex);
+            throw localFailure(ex);
         }
     }
 
-    public void discard(Path dir) {
-        try {
-            FileSystemUtils.deleteRecursively(dir);
-        } catch (IOException ex) {
-            log.warn("未能清理失败请求目录 {}", dir, ex);
+    // 一个请求只跟踪自己创建的键。旧记录和复用的原件绝不进入清理清单。
+    public final class Work implements AutoCloseable {
+        private final String owner;
+        private final Path dir;
+        private final Set<String> created = new HashSet<>();
+        private final Set<String> adopted = new HashSet<>();
+        private boolean enlisted;
+
+        private Work(long user, Path dir) {
+            this.owner = "users/" + user + "/";
+            this.dir = dir;
         }
+
+        public Path wav() {
+            return dir.resolve("audio.wav");
+        }
+
+        public Original write(MultipartFile file, boolean video) {
+            String key = owner + (video ? "videos/" : "papers/") + UUID.randomUUID() + (video ? ".mp4" : ".pdf");
+            String ref = remote ? prefix + key : key;
+            Path path = dir.resolve(video ? "video.mp4" : "paper.pdf");
+            try {
+                var digest = MessageDigest.getInstance("SHA-256");
+                try (var input = new DigestInputStream(file.getInputStream(), digest)) {
+                    Files.copy(input, path);
+                }
+                long size = Files.size(path);
+                if (remote) {
+                    created.add(ref);
+                    // 从暂存文件流式上传，限定大小内只发一次 PUT，避免整段视频驻留堆内存。
+                    try {
+                        client.uploadObject(UploadObjectArgs.builder().bucket(bucket).object(key)
+                                .contentType(video ? "video/mp4" : "application/pdf")
+                                .filename(path.toString(), Math.max(size, 5L * 1024 * 1024)).build());
+                    } catch (Exception ex) {
+                        throw unavailable(key, ex);
+                    }
+                } else {
+                    Path target = root.resolve(key);
+                    Files.createDirectories(target.getParent());
+                    path = Files.move(path, target);
+                    created.add(ref);
+                }
+                return new Original(file.getOriginalFilename(), ref, size, digest.digest(), path);
+            } catch (IOException ex) {
+                throw localFailure(ex);
+            } catch (NoSuchAlgorithmException ex) {
+                throw new IllegalStateException(ex);
+            }
+        }
+
+        public Path read(String ref, boolean video) {
+            if (ref.startsWith(owner) && !ref.contains("..") && !ref.contains("\\")) {
+                Path path = root.resolve(ref).normalize();
+                if (Files.isRegularFile(path)) return path;
+                throw missing();
+            }
+            if (!ref.startsWith("minio://")) throw missing();
+            if (client == null) throw unavailable(ref, null);
+            String start = prefix + owner + (video ? "videos/" : "papers/");
+            if (!ref.startsWith(start) || !ref.substring(start.length()).matches(
+                    "[0-9a-f-]{36}" + (video ? "[.]mp4" : "[.]pdf"))) throw missing();
+            String key = ref.substring(prefix.length());
+            Path path = dir.resolve(video ? "video.mp4" : "paper.pdf");
+            try (var input = client.getObject(GetObjectArgs.builder().bucket(bucket).object(key).build())) {
+                Files.copy(input, path);
+                return path;
+            } catch (ErrorResponseException ex) {
+                if ("NoSuchKey".equals(ex.errorResponse().code())) throw missing();
+                throw unavailable(key, ex);
+            } catch (Exception ex) {
+                throw unavailable(key, ex);
+            }
+        }
+
+        public void adopt(String ref) {
+            adopted.add(ref);
+        }
+
+        // 注册后由事务管理器决定清理时机，提交回执丢失时保留全部候选。
+        public void enlist() {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_UNKNOWN) {
+                        log.warn("事务结果未知，待核对 {} {}", dir, created);
+                        return;
+                    }
+                    if (status == STATUS_COMMITTED) created.removeAll(adopted);
+                    cleanup();
+                }
+            });
+            enlisted = true;
+        }
+
+        private void cleanup() {
+            for (String ref : created) {
+                try {
+                    if (ref.startsWith(prefix)) {
+                        client.removeObject(RemoveObjectArgs.builder().bucket(bucket)
+                                .object(ref.substring(prefix.length())).build());
+                    } else {
+                        Files.deleteIfExists(root.resolve(ref));
+                    }
+                } catch (Exception ex) {
+                    log.warn("待核对未清理的原件 {} {}", dir, ref, ex);
+                }
+            }
+        }
+
+        @Override
+        public void close() {
+            if (!enlisted) cleanup();
+            try {
+                FileSystemUtils.deleteRecursively(dir);
+            } catch (IOException ex) {
+                log.warn("未能清理临时目录 {}", dir, ex);
+            }
+        }
+    }
+
+    private BusinessException missing() {
+        return new BusinessException(INTERNAL_SERVER_ERROR, "MATERIAL_MISSING", "资料原件不可用");
+    }
+
+    private BusinessException unavailable(String key, Exception ex) {
+        log.warn("原件存储暂不可用 {}", key, ex);
+        return new BusinessException(SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "原件存储暂不可用，请稍后重试");
+    }
+
+    private BusinessException localFailure(IOException ex) {
+        log.error("本地文件操作失败", ex);
+        return new BusinessException(INTERNAL_SERVER_ERROR, "FILE_STORAGE_FAILED", "无法保存上传文件");
     }
 }
