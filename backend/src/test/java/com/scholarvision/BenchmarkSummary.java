@@ -42,7 +42,7 @@ final class BenchmarkSummary {
             csv.append("\n");
         }
         Files.writeString(out.resolve("summary.csv"), "\ufeff" + csv);
-        StringBuilder md = new StringBuilder("# V0.2a 本地模拟实验 · Codex · " + out.getFileName() + "\n\n");
+        StringBuilder md = new StringBuilder("# V0.2b 本地模拟实验 · Codex · " + out.getFileName() + "\n\n");
         md.append("时间列为中位数（毫秒），不含预热。异常组保留失败请求，未执行阶段不参与计算。真实模型质量未验证。\n\n");
         md.append(csv.toString().replace(",", "|").replace(header.replace(",", "|"),
                 header.replace(",", "|") + "\n" + "---|".repeat(STAGES.size() + 6) + "---"));

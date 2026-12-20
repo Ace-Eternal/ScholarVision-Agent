@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
@@ -26,7 +25,6 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import static java.nio.file.StandardOpenOption.*;
@@ -40,7 +38,7 @@ class BenchmarkIT {
     private final String run = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
             + "_" + UUID.randomUUID().toString().substring(0, 8);
     private final String database = "sv_bench_" + run;
-    private final Path out = Path.of("../.local/benchmarks/v0.2a", run).toAbsolutePath().normalize();
+    private final Path out = Path.of("../.local/benchmarks/v0.2b", run).toAbsolutePath().normalize();
     private final List<ObjectNode> rows = new ArrayList<>();
     private final int count = Boolean.getBoolean("bench.smoke") ? 1 : 5;
 
@@ -50,7 +48,7 @@ class BenchmarkIT {
         System.out.println("实验目录 " + out);
         var config = json.createObjectNode().put("runId", run).put("database", database)
                 .put("java", System.getProperty("java.version")).put("os", System.getProperty("os.name"))
-                .put("version", "V0.2a").put("sampleId", "sample-001").put("question", QUESTION)
+                .put("version", "V0.2b").put("sampleId", "sample-001").put("question", QUESTION)
                 .put("video", SAMPLE.resolve("report.mp4").toString())
                 .put("paper", SAMPLE.resolve("paper-v1.pdf").toString())
                 .put("videoSha256", digest("report.mp4")).put("paperSha256", digest("paper-v1.pdf"))
@@ -102,8 +100,6 @@ class BenchmarkIT {
             assertThat(app.getBean(LlmClient.class)).isExactlyInstanceOf(MockLlmClient.class);
             var db = app.getBean(JdbcTemplate.class);
             assertThat(db.queryForObject("SELECT DATABASE()", String.class)).isEqualTo(database);
-            new ResourceDatabasePopulator(new FileSystemResource("../database/schema.sql"))
-                    .execute(app.getBean(DataSource.class));
             var client = authenticatedClient(app.getWebServer().getPort());
             var batch = new Batch(name, asr, llm, delay, client, db);
             if (delay > 0) {

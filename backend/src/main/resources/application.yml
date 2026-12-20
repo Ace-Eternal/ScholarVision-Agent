@@ -20,6 +20,7 @@ spring:
       max-file-size: 50MB
       max-request-size: 64MB
 scholarvision:
+  baseline-v1: ${SV_BASELINE_V1:false}
   auth:
     session-seconds: 1800
     failure-seconds: 600

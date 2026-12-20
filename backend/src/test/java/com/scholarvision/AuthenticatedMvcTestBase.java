@@ -29,8 +29,6 @@ abstract class AuthenticatedMvcTestBase {
     static void isolatedResources(DynamicPropertyRegistry properties) {
         properties.add("spring.datasource.url", () -> "jdbc:mysql://127.0.0.1:3306/" + RUN
                 + "?createDatabaseIfNotExist=true&connectionTimeZone=LOCAL");
-        properties.add("spring.sql.init.mode", () -> "always");
-        properties.add("spring.sql.init.schema-locations", () -> "file:../database/schema.sql");
         properties.add("scholarvision.auth.prefix", () -> RUN);
     }
 
