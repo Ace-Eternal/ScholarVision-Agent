@@ -3,19 +3,15 @@ export interface ModelCalls {
   llm: number
 }
 
-export interface MaterialPreview {
-  analysisMode: 'MOCK'
+export interface ReportDetail extends ReportSummary {
   answer: string
   transcript: string
   prompt: string
   calls: ModelCalls
-  videoName: string
-  paperName: string
-  question: string
   videoPath: string
   audioPath: string
   paperPath: string
-  audioSeconds: number
+  audioSeconds: number | null
   paperText: string
 }
 

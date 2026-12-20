@@ -1,8 +1,13 @@
 import axios from 'axios'
-import type { MaterialPreview, ReportSummary } from '../types/report'
+import type { ReportDetail, ReportSummary } from '../types/report'
 
-export async function prepareMaterials(form: FormData): Promise<MaterialPreview> {
-  const { data } = await axios.post<MaterialPreview>('/api/reports', form, { timeout: 300000 })
+export async function createReport(form: FormData): Promise<ReportDetail> {
+  const { data } = await axios.post<ReportDetail>('/api/reports', form, { timeout: 300000 })
+  return data
+}
+
+export async function getReport(id: number): Promise<ReportDetail> {
+  const { data } = await axios.get<ReportDetail>(`/api/reports/${id}`, { timeout: 10000 })
   return data
 }
 

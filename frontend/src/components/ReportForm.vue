@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import axios from 'axios'
-import { prepareMaterials } from '../api/report'
-import type { MaterialPreview, ModelCalls } from '../types/report'
+import { createReport } from '../api/report'
+import type { ReportDetail, ModelCalls } from '../types/report'
+import ReportResult from './ReportResult.vue'
 import { FileText, Film, Upload, ArrowRight, RotateCcw } from 'lucide-vue-next'
 
 const fields = [
@@ -12,7 +13,8 @@ const fields = [
 const labels = ref<Record<string, string>>({})
 const question = ref('')
 const busy = ref(false)
-const preview = ref<MaterialPreview>()
+const emit = defineEmits<{ created: [id: number] }>()
+const preview = ref<ReportDetail>()
 const error = ref('')
 const failedCalls = ref<ModelCalls>()
 
@@ -32,7 +34,8 @@ async function submit(event: Event) {
   }
   busy.value = true
   try {
-    preview.value = await prepareMaterials(data)
+    preview.value = await createReport(data)
+    emit('created', preview.value.id)
   } catch (e) {
     const failure = axios.isAxiosError(e) ? e.response?.data : undefined
     failedCalls.value = failure?.calls
@@ -88,41 +91,14 @@ function reset() {
     <p v-if="error" role="alert">{{ error }}
       <span v-if="failedCalls">（ASR {{ failedCalls.asr }} 次，LLM {{ failedCalls.llm }} 次）</span>
     </p>
-    <footer><span>本地模拟仅支持样本视频 report.mp4。不会调用外部模型或写入历史。</span>
+    <footer><span>仅支持样本视频 report.mp4。模拟报告将保存在本机，不调用外部模型。</span>
       <button :disabled="busy">{{ busy ? '正在模拟分析…' : '开始模拟分析' }} <ArrowRight/></button>
     </footer>
   </form>
-  <section v-if="preview" aria-live="polite" class="preview">
-    <div class="title"><h2>模拟分析结果</h2><small>{{ preview.analysisMode }}</small></div>
-    <p><strong>{{ preview.question }}</strong></p>
-    <p>{{ preview.answer }}</p>
-    <p class="counts">本次调用 · ASR {{ preview.calls.asr }} 次　LLM {{ preview.calls.llm }} 次</p>
-    <p>音频 {{ preview.audioSeconds.toFixed(2) }} 秒 · WAV / 16 kHz / 单声道 · 论文 {{ preview.paperText.length }} 字符</p>
-    <details>
-      <summary>模拟转写 · 样本预置稿</summary>
-      <pre>{{ preview.transcript }}</pre>
-    </details>
-    <details>
-      <summary>论文全文 · {{ preview.paperName }}</summary>
-      <pre>{{ preview.paperText }}</pre>
-    </details>
-    <details>
-      <summary>查看发送给本地模拟 LLM 的提示词</summary>
-      <pre>{{ preview.prompt }}</pre>
-    </details>
-    <details>
-      <summary>本地文件位置（相对于存储根目录）</summary>
-      <div v-for="path in [preview.videoPath, preview.paperPath, preview.audioPath]" :key="path">{{ path }}</div>
-    </details>
-  </section>
+  <ReportResult v-if="preview" :preview="preview" />
 </template>
 
 <style scoped>
-.counts { color:#08796f; font-weight:600 }
-.preview strong { white-space:normal; overflow-wrap:anywhere }
 footer button:enabled { background:#08796f; color:white }
 [role=alert] { margin-bottom:12px }
-details { margin-top:16px; overflow-wrap:anywhere }
-summary { cursor:pointer; color:#08796f; font-weight:600 }
-pre { max-height:350px; overflow:auto; background:#f5f8f8; padding:16px; white-space:pre-wrap; font:inherit; line-height:1.9 }
 </style>

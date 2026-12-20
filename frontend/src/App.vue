@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { BookOpen, Activity } from 'lucide-vue-next'
 import ReportForm from './components/ReportForm.vue'
 import ReportHistory from './components/ReportHistory.vue'
+
+const latestReportId = ref<number>()
 </script>
 
 <template>
@@ -16,7 +19,7 @@ import ReportHistory from './components/ReportHistory.vue'
         <path v-for="i in 19" :key="i" :d="`M0 65 C90 ${115-i*6},90 ${-55+i*9},180 50 S270 ${125-i*8},350 38`" />
       </svg>
     </div>
-    <ReportForm />
-    <ReportHistory />
+    <ReportForm @created="latestReportId = $event" />
+    <ReportHistory :key="latestReportId" />
   </main>
 </template>
