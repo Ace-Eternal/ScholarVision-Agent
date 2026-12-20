@@ -4,3 +4,5 @@
 2026-12-20T14:58:19 Codex V0.1-6.2 | mvn -B -ntp package: Tests run: 6, Failures: 0, Errors: 0, Skipped: 0. npm run build 通过。ffprobe pcm_s16le,16000,1,70.000000。Edge 上传两版均 388 字符，仅 84→82；无音轨错误恢复、移动布局、重置通过。HTTP 无音轨和 301 秒视频 422，11 MiB PDF 和 51 MiB 视频 413，扩展名 415，空问题 400，失败前后目录 1→1，GET []。
 
 2026-12-20T15:11:15 Codex V0.1 Step 6.3 · mvn package 9 项通过，npm run build 成功。Edge 三个问题、两版 PDF 提示词仅 84→82，未知音频 422（1/0），恢复成功。两个并发 5 秒延迟请求各耗时 5853 ms，独立 1/1。未调用外部服务。
+
+2026-12-20T15:12:58 Codex V0.1 Step 6.4 · 后端打包 9 项通过，前端构建通过。Edge 两版 POST 均 201，MySQL 两行 MOCK，转写 277 字符，论文 388 字符。浏览器重载和后端重启后 GET 详情除 audioSeconds 和 calls 外与原始响应逐字段一致，调用次数 0/0。测试库回滚为 0 行。

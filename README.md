@@ -1,4 +1,4 @@
-# ScholarVision · V0.1 Step 6.3
+# ScholarVision · V0.1 Step 6.4
 
 2026-12-20 · Codex
 
@@ -14,7 +14,13 @@
 curl.exe -i -F "video=@fixtures/v0.1/report.mp4" -F "paper=@fixtures/v0.1/paper-v1.pdf" -F "question=提升多少个百分点？" http://127.0.0.1:5173/api/reports
 ```
 
-POST /api/reports 在本阶段返回 HTTP 200 和材料预览，含原文件名、问题、三个相对路径、audioSeconds 和 paperText。每次成功提交会保留 reports/日期/UUID 下的 video.mp4、paper.pdf 和 audio.wav，刷新页面不会删除它们。失败时清理本次文件。没有报告 ID，历史记录不变。
+| 请求 | 结果 |
+|---|---|
+| POST /api/reports | 接收 video、paper、question。模拟分析成功后写入 MySQL，返回 201、id、createdAt 和报告详情 |
+| GET /api/reports | 200，按创建时间和 ID 倒序列出摘要 |
+| GET /api/reports/{id} | 200，按 ID 读取已保存的报告。非法编号返回 400，查无记录返回 404 |
+
+创建成功后历史列表自动刷新。重启后点击“查看详情”即可查看原回答、转写、论文和路径。历史查询不读取原件、不调用模型，audioSeconds 为空，prompt 由当前模板重建。表中只存材料和回答，不保存模板快照。每次成功提交保留 reports/日期/UUID 下的 video.mp4、paper.pdf 和 audio.wav。重复提交会创建新记录。处理失败清理本次文件，数据库提交结果未知时保留原件。
 
 每次各一份 MP4（常见 MP4 品牌，含视频流和音轨，≤50 MiB、≤5 分钟）和文字 PDF（≤10 MiB、≤20 页、与转写合计 ≤20000 字符），问题去除首尾空白后 1～500 字符。ffprobe 检测限时 10 秒，FFmpeg 提取首条音轨限时 30 秒，输出 16 kHz 单声道 PCM 16 位 WAV。PDFBox 3.0.6 逐页提取，按页检查 15 秒预算，单页处理中不能强制中止。前端请求超时为 300 秒。
 
