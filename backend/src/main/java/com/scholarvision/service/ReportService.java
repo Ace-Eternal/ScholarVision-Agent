@@ -33,9 +33,10 @@ public class ReportService {
     private final AsrClient asr;
     private final LlmClient llm;
     private final ModelCalls calls;
+    private final ReportTimings timings;
 
     public ReportService(ReportMapper mapper, FileStorageService storage, AudioExtractor audio, PdfTextExtractor pdf,
-                         AsrClient asr, LlmClient llm, ModelCalls calls) {
+                         AsrClient asr, LlmClient llm, ModelCalls calls, ReportTimings timings) {
         this.mapper = mapper;
         this.storage = storage;
         this.audio = audio;
@@ -43,31 +44,35 @@ public class ReportService {
         this.asr = asr;
         this.llm = llm;
         this.calls = calls;
+        this.timings = timings;
     }
 
     public ReportDetailVO createReport(MultipartFile video, MultipartFile paper, String question) {
-        question = question.strip();
+        return timings.measure("serviceMs", () -> generate(video, paper, question.strip()));
+    }
+
+    private ReportDetailVO generate(MultipartFile video, MultipartFile paper, String question) {
         if (question.isEmpty() || question.length() > 500) {
             throw new BusinessException(BAD_REQUEST, "INVALID_QUESTION", "请填写 1 到 500 个字符的问题");
         }
         validate(video, ".mp4", 50);
         validate(paper, ".pdf", 10);
-        var dir = storage.save(video, paper);
+        var dir = timings.measure("storageMs", () -> storage.save(video, paper));
         try {
             var mp4 = dir.resolve("video.mp4");
             var wav = dir.resolve("audio.wav");
             var document = dir.resolve("paper.pdf");
-            double seconds = audio.extract(mp4, wav);
-            String transcript = asr.transcribe(wav);
+            double seconds = timings.measure("audioExtractMs", () -> audio.extract(mp4, wav));
+            String transcript = timings.measure("asrMs", () -> asr.transcribe(wav));
             if (transcript == null || transcript.isBlank()) {
                 throw new BusinessException(BAD_GATEWAY, "ASR_FAILED", "未获得有效转写");
             }
-            String text = pdf.extract(document);
+            String text = timings.measure("pdfExtractMs", () -> pdf.extract(document));
             if (transcript.length() + text.length() > 20000) {
                 throw new BusinessException(UNPROCESSABLE_ENTITY, "MATERIAL_TOO_LONG", "转写和论文合计超过 20000 字符");
             }
-            String prompt = ReportPrompt.build(transcript, text, question);
-            String answer = llm.generate(prompt);
+            String prompt = timings.measure("promptBuildMs", () -> ReportPrompt.build(transcript, text, question));
+            String answer = timings.measure("llmMs", () -> llm.generate(prompt));
             if (answer == null || answer.isBlank()) {
                 throw new BusinessException(BAD_GATEWAY, "LLM_FAILED", "未获得有效回答");
             }
@@ -83,7 +88,7 @@ public class ReportService {
             report.answer = answer;
             report.analysisMode = "MOCK";
             report.createdAt = LocalDateTime.now().withNano(0);
-            if (mapper.insert(report) != 1) {
+            if (timings.measure("dbInsertMs", () -> mapper.insert(report)) != 1) {
                 throw new BusinessException(INTERNAL_SERVER_ERROR, "DATABASE_ERROR", "报告写入失败");
             }
             return ReportDetailVO.from(report, seconds, prompt, calls.snapshot());
