@@ -2,7 +2,7 @@
 
 2026-12-20 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
-**V0.2b 已编码并通过本机隔离验收。** 迁移 56a5342、后端 f2fa8f9、前端 ea30dad。见[复习卡](docs/learn/v0.2b.md)、[正式验收](docs/learn/v0.2b/step7-8.md)、[15 道面试题与答案](docs/learn/v0.2b/interview.md)。旧开发库未升级。
+**V0.3 已直接归档，未逐题口试。** 实现 f548c9a、测试 5e961c4、实验 932fc18。见[复习卡](docs/learn/v0.3.md)、[15 道题与参考答案](docs/learn/v0.3/interview.md)、[验证范围](docs/learn/v0.3/step8.md)。共享组使用本机 S3 兼容替身，原生 MinIO 未验。旧开发库未升级。
 
 ## 给下一台电脑上的 Codex
 
@@ -36,7 +36,7 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。Step 8
 
 换机保留历史时，先确认当前 SV_DATABASE 与 SV_STORAGE 的实际值。停止写入，用 mysqldump 导出该库，另行携带匹配的完整存储目录。只恢复到全新空库，再把 SV_STORAGE 指向复制的根目录。已经有 Flyway 历史的库不用设置 SV_BASELINE_V1。备份与账号凭证不提交。
 
-## V0.2b · 当前交接基线
+## V0.2b · 资料库基线
 
 - 预览 [18136](http://127.0.0.1:18136/) → 后端 18135，Redis 16381，隔离库 sv_b2a_old_2144，存储根目录 .local/v02b-accept/files。临时服务重启后需按运行说明启动。原始基线 .local/v02b-s2/ 有 baseline.sql 和 files/，原始复验日志在 .local/v02b-accept/。这些文件和 MySQL 实例不随 Git 迁移。
 - 甲乙来自 59 条报告副本。正式实验后甲现有 51 个视频、1 篇论文、53 份报告，乙 5、1、7。复现实验应恢复原始基线到新库，避免再次插入同一原件被去重。sv_b2a_scale_2144 仅有合成元数据，不可用作真实分析。
@@ -76,4 +76,4 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。Step 8
 ## 后续顺序
 
 1. V0.2a 代码基线为 4c53610。短会话下页面可能先清空，服务端仍接受令牌。回修时对齐有效期基准，区分本地清理与服务端确认失效，用慢登录、短 TTL、退出重放复测。详见[失败样本](docs/learn/v0.2a/step8.md)。本轮仅归档，未修复。
-2. 下一步是 [V0.3 Step 1](ScholarVision-Roadmap.md#sv-0-3)。复现共享数据库时第二个实例读不到第一台机器的本地原件，再讨论 MinIO。本轮未开始 V0.3。
+2. 下一步是 [V0.3a Step 1](ScholarVision-Roadmap.md#sv-0-3a)。先看 [V0.3 运行与回退说明](docs/learn/v0.3/step6.md)，不要复用故障注入库。

@@ -58,3 +58,5 @@
 在 backend 设置 SPRING_DATA_REDIS_PORT=16381，mvn -o -B package 36/36 通过。首轮未指定 Redis 端口，登录 503，修正后通过。MinIO 下载 410，改用本地 s3rver@3.7.1。node smoke.cjs 18161 new → 停 A → node smoke.cjs 18162 reuse → 隔离库注入触发器 → node smoke.cjs 18162 bad → 停对象服务 → node smoke.cjs 18162 down。首轮 B 尚未启动完成、闲置连接中断各出现一次，待就绪后复测。最终独立运行上传与复用 201，摘要 2/2 一致，入库失败 500 回滚，断连 503，详情 200。详见 [记录](docs/learn/v0.3/step6.md)。未实测原生 MinIO 权限及崩溃恢复。完整输出在 .local/v036/{package,build2,build3,build4,smokeA,smokeB,final,failure,down,rows}.log。
 
 2026-12-20T23:41:28 Codex V0.3-8 · .local/v038-2338 下 node run.cjs old local shared，node observe.cjs，node verify.cjs，node summary.cjs old local shared。old/local/shared PASS（含预期失败），同名双文件摘要及旧路径复核通过。停 A 后复用 500/500/201，回滚新增文件 3/0/0。实际为同机 S3 替身，原生 MinIO 未测。原始日志和命令见 docs/learn/v0.3/step8.md。
+
+2026-12-20T23:49:07 Codex V0.3-10 直接归档，15 道题编号连续，83 处本地链接路径均存在，git diff --check 通过，node verify.cjs 三组离线复核通过。仅文档，无业务改动。
