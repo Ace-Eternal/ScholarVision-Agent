@@ -86,14 +86,14 @@ class DatabaseMigrationTest {
             migrating.get(10, TimeUnit.SECONDS);
             second.get(10, TimeUnit.SECONDS);
         }
-        assertThat(count("flyway_schema_history")).isEqualTo(5);
+        assertThat(count("flyway_schema_history")).isEqualTo(6);
     }
 
     @Test
     void createsEmptySchemaOnceAndDetectsModifiedChecksum() {
         run(false);
         run(false);
-        assertThat(count("flyway_schema_history")).isEqualTo(5);
+        assertThat(count("flyway_schema_history")).isEqualTo(6);
         db.update("UPDATE flyway_schema_history SET checksum=0 WHERE version='2'");
         assertThatThrownBy(() -> run(false)).hasMessageContaining("checksum");
     }

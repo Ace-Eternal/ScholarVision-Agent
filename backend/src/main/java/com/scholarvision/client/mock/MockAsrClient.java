@@ -41,7 +41,7 @@ public class MockAsrClient implements AsrClient {
 
     @Override
     public String transcribe(Path audio) {
-        calls.recordAsr();
+        ModelCalls.current(calls).recordAsr();
         if (behavior.emptyOrThrow("ASR_FAILED", "模拟语音识别失败")) return "";
         try (var input = AudioSystem.getAudioInputStream(audio.toFile())) {
             var hash = MessageDigest.getInstance("SHA-256");

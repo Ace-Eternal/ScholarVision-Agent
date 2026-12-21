@@ -61,12 +61,17 @@ public class ReportService {
             try (Work work = storage.begin(userId)) {
                 Inputs files = timings.measure("storageMs", () ->
                         new Inputs(work.write(video, true), work.write(paper, false)));
-                return generate(report, work, files);
+                return generate(report, work, files, timings, null);
             }
         });
     }
 
     public ReportDetailVO fromMaterials(long videoId, long paperId, String question, long userId) {
+        return fromMaterials(videoId, paperId, question, userId, timings, null);
+    }
+
+    ReportDetailVO fromMaterials(long videoId, long paperId, String question, long userId,
+                                 ReportTimings timings, Long taskId) {
         return timings.measure("serviceMs", () -> {
             Report report = prepare(question, userId);
             var video = materials.owned(Kind.VIDEO, userId, videoId);
@@ -83,12 +88,12 @@ public class ReportService {
                                 work.read(video.filePath, true)),
                         new Original(paper.fileName, paper.filePath, paper.sizeBytes, paper.sha256,
                                 work.read(paper.filePath, false))));
-                return generate(report, work, files);
+                return generate(report, work, files, timings, taskId);
             }
         });
     }
 
-    private Report prepare(String question, long userId) {
+    Report prepare(String question, long userId) {
         if (question == null || question.isBlank() || question.strip().length() > 500) {
             throw new BusinessException(BAD_REQUEST, "INVALID_QUESTION", "请填写 1 到 500 个字符的问题");
         }
@@ -98,7 +103,7 @@ public class ReportService {
         return report;
     }
 
-    private ReportDetailVO generate(Report report, Work work, Inputs files) {
+    private ReportDetailVO generate(Report report, Work work, Inputs files, ReportTimings timings, Long taskId) {
         Path mp4 = files.video.path();
         Path document = files.paper.path();
         Path wav = work.wav();
@@ -123,10 +128,10 @@ public class ReportService {
         report.analysisMode = "MOCK";
         report.createdAt = LocalDateTime.now().withNano(0);
         timings.measure("dbInsertMs", () -> {
-            materials.saveReport(report, work, files.video, files.paper);
+            materials.saveReport(report, work, files.video, files.paper, taskId);
             return report.id;
         });
-        return ReportDetailVO.from(report, seconds, prompt, calls.snapshot());
+        return ReportDetailVO.from(report, seconds, prompt, ModelCalls.current(calls).snapshot());
     }
 
     public ReportDetailVO getReport(long id, long userId) {
@@ -136,7 +141,7 @@ public class ReportService {
             throw new BusinessException(NOT_FOUND, "REPORT_NOT_FOUND", "未找到指定报告");
         }
         String prompt = ReportPrompt.build(report.transcript, report.paperText, report.question);
-        return ReportDetailVO.from(report, null, prompt, calls.snapshot());
+        return ReportDetailVO.from(report, null, prompt, ModelCalls.current(calls).snapshot());
     }
 
     public List<ReportListVO> listReports(long userId) {

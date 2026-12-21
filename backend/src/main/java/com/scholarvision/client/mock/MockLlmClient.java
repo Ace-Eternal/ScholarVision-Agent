@@ -21,7 +21,7 @@ public class MockLlmClient implements LlmClient {
 
     @Override
     public String generate(String prompt) {
-        calls.recordLlm();
+        ModelCalls.current(calls).recordLlm();
         if (behavior.emptyOrThrow("LLM_FAILED", "模拟模型生成失败")) return "";
         return "模拟结果：本地模型已收到 " + prompt.length()
                 + " 个字符的提示词，包含演讲稿、论文全文和问题。未执行真实推理，请展开提示词核对输入。";

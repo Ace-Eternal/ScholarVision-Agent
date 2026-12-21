@@ -7,6 +7,23 @@ import org.springframework.web.context.annotation.RequestScope;
 @Component
 @RequestScope
 public class ModelCalls {
+    // 后台任务没有 HTTP 请求作用域，复用线程前释放该任务的计数器。
+    private static final ThreadLocal<ModelCalls> TASK = new ThreadLocal<>();
+
+    public static void inTask(Runnable action) {
+        TASK.set(new ModelCalls());
+        try {
+            action.run();
+        } finally {
+            TASK.remove();
+        }
+    }
+
+    public static ModelCalls current(ModelCalls request) {
+        var task = TASK.get();
+        return task == null ? request : task;
+    }
+
     private int asr;
     private int llm;
 

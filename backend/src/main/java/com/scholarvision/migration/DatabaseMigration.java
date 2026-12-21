@@ -33,7 +33,7 @@ class DatabaseMigration {
                 Integer version = managed ? db.queryForObject("""
                         SELECT MAX(CAST(version AS UNSIGNED)) FROM flyway_schema_history WHERE success=1
                         """, Integer.class) : Integer.valueOf(1);
-                if (version == null || version < 1 || version > 5) {
+                if (version == null || version < 1 || version > 6) {
                     throw new IllegalStateException("无法确认 Flyway 历史版本，请检查备份与失败记录");
                 }
                 verify(db, tables, version);
@@ -75,6 +75,7 @@ class DatabaseMigration {
         if (modern) expected.addAll(Set.of("videos", "papers"));
         if (version >= 4) expected.add("storage_cleanup");
         if (version >= 5) expected.addAll(Set.of("video_uploads", "video_upload_parts"));
+        if (version >= 6) expected.add("analysis_tasks");
         if (!tables.equals(expected)) {
             throw new IllegalStateException("未知数据库结构，预期 " + expected + "，实际 " + tables);
         }
@@ -106,6 +107,8 @@ class DatabaseMigration {
                     GROUP BY constraint_name,referenced_table_name
                     """, String.class, table);
             String fields = switch (table) {
+                case "analysis_tasks" -> "user_id:bigint video_id:bigint paper_id:bigint question:varchar(500) "
+                        + "status:varchar(16) report_id:bigint? error_message:varchar(512)? started_at:datetime(6)? finished_at:datetime(6)?";
                 case "video_uploads" -> "upload_id:char(36) user_id:bigint file_name:varchar(255) file_size:bigint "
                         + "file_sha256:binary(32) chunk_size:int total_chunks:int status:varchar(16) video_id:bigint?";
                 case "video_upload_parts" -> "upload_id:char(36) part_index:int size_bytes:int sha256:binary(32) object_key:varchar(512)";
@@ -120,6 +123,9 @@ class DatabaseMigration {
             boolean upload = table.equals("video_uploads") || table.equals("video_upload_parts");
             String layout = (upload ? "" : "id:bigint+ ") + fields + " created_at:datetime=CURRENT_TIMESTAMP"
                     + (modern && table.equals("reports") ? " video_id:bigint? paper_id:bigint?" : "");
+            if (table.equals("analysis_tasks")) {
+                layout = layout.replace("created_at:datetime=CURRENT_TIMESTAMP", "created_at:datetime(6)=CURRENT_TIMESTAMP(6)");
+            }
             if (table.equals("video_uploads")) layout += " expires_at:datetime";
             boolean media = version >= 4 && table.equals("videos");
             if (media) layout += " cover_path:varchar(512)? duration_ms:bigint? has_audio:tinyint(1)?"
@@ -133,6 +139,7 @@ class DatabaseMigration {
             Set<String> references = new HashSet<>();
             if (!table.equals("users") && !table.equals("video_upload_parts")) references.add("user_id->users(id)");
             switch (table) {
+                case "analysis_tasks" -> required.add("I:user_id");
                 case "video_uploads" -> required.addAll(Set.of("U:upload_id@", "I:user_id", "I:status,expires_at"));
                 case "video_upload_parts" -> {
                     required.add("U:upload_id@,part_index@");

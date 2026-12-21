@@ -1,6 +1,7 @@
 package com.scholarvision.controller;
 
 import com.scholarvision.exception.BusinessException;
+import com.scholarvision.service.AnalysisTaskService;
 import com.scholarvision.service.MaterialService;
 import com.scholarvision.service.MaterialService.Kind;
 import com.scholarvision.service.ReportService;
@@ -21,9 +22,12 @@ import static org.springframework.http.HttpStatus.*;
 public class MaterialController {
     private final MaterialService materials;
     private final ReportService reports;
+    private final AnalysisTaskService tasks;
     private final VideoImportService imports;
 
-    public MaterialController(MaterialService materials, ReportService reports, VideoImportService imports) {
+    public MaterialController(MaterialService materials, ReportService reports, VideoImportService imports,
+                              AnalysisTaskService tasks) {
+        this.tasks = tasks;
         this.materials = materials;
         this.reports = reports;
         this.imports = imports;
@@ -66,6 +70,18 @@ public class MaterialController {
     public ReportDetailVO analyze(@RequestBody Analysis analysis, Principal principal) {
         return reports.fromMaterials(id(analysis.videoId()), id(analysis.paperId()), analysis.question(),
                 Long.parseLong(principal.getName()));
+    }
+
+    @PostMapping(value = "/api/analysis-tasks", consumes = "application/json")
+    @ResponseStatus(ACCEPTED)
+    public AnalysisTaskService.Receipt submit(@RequestBody Analysis analysis, Principal principal) {
+        return tasks.submit(Long.parseLong(principal.getName()), id(analysis.videoId()), id(analysis.paperId()),
+                analysis.question());
+    }
+
+    @GetMapping("/api/analysis-tasks/{taskId}")
+    public AnalysisTaskService.State task(@PathVariable String taskId, Principal principal) {
+        return tasks.get(Long.parseLong(principal.getName()), id(taskId));
     }
 
     private long id(String raw) {

@@ -215,11 +215,18 @@ public class MaterialService {
                 .eq(mapper == videos ? "active_digest" : "sha256", digest).last("FOR UPDATE"));
     }
 
-    void saveReport(Report report, Work work, Original mp4, Original pdfFile) {
+    void saveReport(Report report, Work work, Original mp4, Original pdfFile, Long taskId) {
         if (report.videoId != null) {
             transactions.executeWithoutResult(status -> {
                 lockVideo(report.userId, report.videoId);
                 insert(report);
+                // 报告与成功状态必须共同提交，更新失败时回滚报告。
+                if (taskId != null && jdbc.update("""
+                        UPDATE analysis_tasks SET status='SUCCEEDED', report_id=?, finished_at=NOW(6)
+                        WHERE id=? AND user_id=? AND status='RUNNING'
+                        """, report.id, taskId, report.userId) != 1) {
+                    throw new IllegalStateException("任务已失去执行资格");
+                }
             });
             return;
         }
