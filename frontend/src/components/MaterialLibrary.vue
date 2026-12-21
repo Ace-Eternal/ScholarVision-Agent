@@ -20,6 +20,8 @@ const before = ref<string | null>(null)
 const selected = ref<Partial<Record<Kind, Material>>>({})
 const loading = ref(false)
 const uploading = ref(false)
+const videoUrl = ref('')
+const importing = ref(false)
 const chunkedVideos = ref<boolean>()
 const progress = ref('')
 const abandon = ref<Abandon>()
@@ -116,6 +118,24 @@ async function abandonUpload() {
   }
 }
 
+async function importVideo() {
+  if (uploading.value || !videoUrl.value.trim()) return
+  uploading.value = importing.value = true
+  notice.value = uploadError.value = ''
+  try {
+    const saved = await authorized<Material>({
+      url: '/api/videos/import', method: 'post', data: { url: videoUrl.value.trim() }, timeout: 300000
+    })
+    videoUrl.value = keyword.value = ''
+    notice.value = '已保存「' + saved.fileName + '」。同一内容只保留一份。'
+    await load(true)
+  } catch (e) {
+    uploadError.value = message(e, '未收到导入结果，请先刷新资料确认。')
+  } finally {
+    uploading.value = importing.value = false
+  }
+}
+
 async function upload(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -205,10 +225,15 @@ onMounted(() => load(true))
         </button>
       </div>
       <label class="upload">
-        <Upload :size="16" />{{ uploading ? '上传中…' : '上传' + types[kind].label }}
+        <Upload :size="16" />{{ uploading && !importing ? '上传中…' : '上传' + types[kind].label }}
         <input type="file" :accept="types[kind].ext" :disabled="uploading || chunkedVideos === undefined" @change="upload">
       </label>
     </div>
+    <form v-if="kind === 'videos'" class="link-import" @submit.prevent="importVideo">
+      <input v-model="videoUrl" type="url" required maxlength="4096" autocomplete="off"
+             aria-label="授权视频链接" placeholder="粘贴授权 MP4 直链（最多 50 MiB、5 分钟）" :disabled="uploading">
+      <button :disabled="uploading || !videoUrl.trim()">{{ importing ? '正在导入…' : '导入视频' }}</button>
+    </form>
     <div class="tools">
       <form role="search" @submit.prevent="load(true)">
         <input v-model="keyword" type="search" maxlength="255" aria-label="按文件名搜索" placeholder="按文件名搜索"
@@ -254,6 +279,9 @@ onMounted(() => load(true))
 .upload,footer button:enabled { background:#08796f; color:white }
 .upload:focus-within { outline:2px solid #153445; outline-offset:2px }
 .tools { margin-top:16px }
+.link-import { display:flex; align-items:center; gap:10px; padding:6px 10px; margin:16px 0 0; border-radius:10px; box-shadow:none }
+.link-import input { min-width:0; flex:1; font:inherit; border:none; color:inherit }
+.link-import button { flex:none; background:#08796f; color:white; border-radius:8px; padding:8px 12px }
 form[role=search] { box-shadow:none; flex:1; padding:3px 10px; margin:0; min-width:0; border-radius:10px }
 input[type=search] { min-width:0; flex:1; font:inherit; border:none; color:inherit }
 button svg,form[role=search] button { flex:none }
