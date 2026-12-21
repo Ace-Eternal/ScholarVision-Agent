@@ -9,7 +9,7 @@ import java.nio.file.Files;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -31,20 +31,23 @@ public class VideoUploadService {
     private final FileStorageService storage;
     private final MaterialService materials;
     private final UploadSlots slots;
+    private final UploadProgress progress;
 
     VideoUploadService(JdbcTemplate db, TransactionTemplate tx, FileStorageService storage,
-                       MaterialService materials, UploadSlots slots) {
+                       MaterialService materials, UploadSlots slots, UploadProgress progress) {
         this.db = db;
         this.tx = tx;
         this.storage = storage;
         this.materials = materials;
         this.slots = slots;
+        this.progress = progress;
     }
 
     public record Init(String fileName, long fileSize, String fileSha256) {}
-    public record Task(String uploadId, int chunkSize, int totalChunks, int maxConcurrency, LocalDateTime expiresAt) {}
+    public record Task(String uploadId, int chunkSize, int totalChunks, int maxConcurrency, Instant expiresAt,
+                       String status, String fileName, String fileSha256, long fileSize, String videoId, List<Integer> uploadedParts) {}
     public record Receipt(int index, long size, String sha256) {}
-    private record Upload(String name, long size, byte[] digest, int chunk, int count) {
+    private record Upload(String name, long size, byte[] digest, int chunk, int count, Instant expiry) {
         long length(int index) {
             if (index < 0 || index >= count) {
                 throw new BusinessException(BAD_REQUEST, "INVALID_PART_INDEX", "分片编号越界");
@@ -81,35 +84,96 @@ public class VideoUploadService {
             throw new BusinessException(UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_FILE_TYPE", "请选择文件名不超过 255 个字符的 MP4");
         }
         storage.requireMinio();
+        byte[] hash = digest(init.fileSha256);
+        String taskId = tx.execute(transaction -> {
+            db.queryForObject("SELECT id FROM users WHERE id=? FOR UPDATE", Long.class, user);
+            var active = db.queryForList("""
+                    SELECT upload_id FROM video_uploads WHERE user_id=? AND file_size=? AND file_sha256=?
+                    AND status IN ('UPLOADING','MERGING') AND expires_at>NOW() ORDER BY created_at DESC LIMIT 1
+                    """, String.class, user, size, hash);
+            if (!active.isEmpty()) return active.getFirst();
+            return insert(user, init, hash);
+        });
+        return status(user, taskId);
+    }
+
+    private String insert(long user, Init init, byte[] hash) {
         String id = UUID.randomUUID().toString();
+        long size = init.fileSize;
         int count = (int) Math.ceilDiv(size, CHUNK);
-        var expires = db.queryForObject("SELECT NOW() + INTERVAL 24 HOUR", LocalDateTime.class);
         db.update("""
                 INSERT INTO video_uploads(upload_id,user_id,file_name,file_size,file_sha256,chunk_size,total_chunks,status,expires_at)
-                VALUES (?,?,?,?,?,?,?,'UPLOADING',?)
-                """, id, user, init.fileName, size, digest(init.fileSha256), CHUNK, count, expires);
-        return new Task(id, CHUNK, count, CONCURRENCY, expires);
+                VALUES (?,?,?,?,?,?,?,'UPLOADING',NOW() + INTERVAL 24 HOUR)
+                """, id, user, init.fileName, size, hash, CHUNK, count);
+        return id;
+    }
+
+    private Task lookup(long user, String id) {
+        if (!id.matches("[0-9a-f-]{36}")) throw notFound();
+        var rows = db.query("""
+                SELECT u.*, UNIX_TIMESTAMP(u.expires_at) AS expiry, u.expires_at<=NOW() AS expired, v.id AS live_video
+                FROM video_uploads u LEFT JOIN videos v ON v.id=u.video_id AND v.user_id=u.user_id AND v.deleted_at IS NULL
+                WHERE u.user_id=? AND u.upload_id=?
+                """, (rs, n) -> {
+            String state = rs.getString("status");
+            if (state.equals("COMPLETED")) {
+                if (rs.getString("live_video") == null) throw new BusinessException(GONE, "VIDEO_DELETED", "原视频已删除");
+            } else if (state.equals("ABORTED") || state.equals("FAILED")) {
+                throw new BusinessException(GONE, "UPLOAD_" + state, "上传任务已结束");
+            } else if (rs.getBoolean("expired") || state.equals("EXPIRED")) {
+                throw new BusinessException(GONE, "UPLOAD_EXPIRED", "上传任务已过期");
+            }
+            return new Task(id, rs.getInt("chunk_size"), rs.getInt("total_chunks"), CONCURRENCY,
+                    Instant.ofEpochSecond(rs.getLong("expiry")), state, rs.getString("file_name"),
+                    HexFormat.of().formatHex(rs.getBytes("file_sha256")), rs.getLong("file_size"),
+                    rs.getString("video_id"), new ArrayList<>());
+        }, user, id);
+        if (rows.isEmpty()) throw notFound();
+        return rows.getFirst();
+    }
+
+    public Task status(long user, String id) {
+        Task initial = lookup(user, id);
+        if (!initial.status.equals("UPLOADING")) return initial;
+        try (var lock = progress.lock(id, true)) {
+            Task current = lookup(user, id);
+            if (current.status.equals("UPLOADING")) {
+                for (Part part : parts(id)) {
+                    if (storage.hasPart(part.key, part.size)) {
+                        current.uploadedParts.add(part.index);
+                    } else {
+                        db.update("DELETE FROM video_upload_parts WHERE upload_id=? AND part_index=? AND object_key=?",
+                                id, part.index, part.key);
+                    }
+                }
+                progress.reconcile(current);
+            }
+            return current;
+        }
+    }
+
+    public void abandon(long user, String id) {
+        lookup(user, id);
+        try (var lock = progress.lock(id, true)) {
+            tx.executeWithoutResult(status -> {
+                task(user, id, true);
+                db.update("UPDATE video_uploads SET status='ABORTED' WHERE upload_id=?", id);
+            });
+            progress.clear(id);
+        }
     }
 
     private Upload task(long user, String id, boolean lock) {
-        if (!id.matches("[0-9a-f-]{36}")) throw notFound();
         // NOW() 取语句开始时间，等待行锁之后需要重新读取数据库时间。
         if (lock) {
             db.queryForList("SELECT upload_id FROM video_uploads WHERE user_id=? AND upload_id=? FOR UPDATE",
                     String.class, user, id);
         }
-        var rows = db.query("""
-                SELECT *, expires_at<=NOW() AS expired FROM video_uploads WHERE user_id=? AND upload_id=?
-                """, (rs, n) -> {
-            if (rs.getBoolean("expired")) throw new BusinessException(GONE, "UPLOAD_EXPIRED", "上传任务已过期");
-            String status = rs.getString("status");
-            if (status.equals("MERGING")) throw new BusinessException(CONFLICT, "UPLOAD_MERGING", "正在合并视频");
-            if (!status.equals("UPLOADING")) throw new BusinessException(CONFLICT, "UPLOAD_NOT_WRITABLE", "上传任务已结束");
-            return new Upload(rs.getString("file_name"), rs.getLong("file_size"), rs.getBytes("file_sha256"),
-                    rs.getInt("chunk_size"), rs.getInt("total_chunks"));
-        }, user, id);
-        if (rows.isEmpty()) throw notFound();
-        return rows.getFirst();
+        var current = lookup(user, id);
+        if (current.status.equals("MERGING")) throw new BusinessException(CONFLICT, "UPLOAD_MERGING", "正在合并视频");
+        if (!current.status.equals("UPLOADING")) throw new BusinessException(CONFLICT, "UPLOAD_NOT_WRITABLE", "上传任务已结束");
+        return new Upload(current.fileName, current.fileSize, digest(current.fileSha256), current.chunkSize,
+                current.totalChunks, current.expiresAt);
     }
 
     private BusinessException notFound() {
@@ -148,7 +212,15 @@ public class VideoUploadService {
     }
 
     public Receipt part(long user, String id, int index, long size, String hex, InputStream input) throws IOException {
-        long length = task(user, id, false).length(index);
+        task(user, id, false);
+        try (var lock = progress.lock(id, false)) {
+            return writePart(user, id, index, size, hex, input);
+        }
+    }
+
+    private Receipt writePart(long user, String id, int index, long size, String hex, InputStream input) throws IOException {
+        Upload upload = task(user, id, false);
+        long length = upload.length(index);
         if (size != length) throw wrongSize();
         byte[] expected = digest(hex);
         try (var permit = slots.acquire(user, false); var work = storage.begin(user)) {
@@ -172,16 +244,21 @@ public class VideoUploadService {
                     throw new BusinessException(CONFLICT, "PART_CONFLICT", "相同编号的分片内容不同");
                 }
             });
+            progress.confirm(id, index, upload.expiry);
             return new Receipt(index, length, HexFormat.of().formatHex(actual));
         }
     }
 
-    private Merge prepare(long user, String id) {
-        Upload upload = task(user, id, true);
-        var parts = db.query("""
+    private List<Part> parts(String id) {
+        return db.query("""
                 SELECT part_index,size_bytes,sha256,object_key FROM video_upload_parts
                 WHERE upload_id=? ORDER BY part_index
                 """, (rs, n) -> new Part(rs.getInt(1), rs.getInt(2), rs.getBytes(3), rs.getString(4)), id);
+    }
+
+    private Merge prepare(long user, String id) {
+        Upload upload = task(user, id, true);
+        var parts = parts(id);
         List<Integer> missing = new ArrayList<>();
         int next = 0;
         for (Part part : parts) {
@@ -196,7 +273,22 @@ public class VideoUploadService {
     }
 
     public MaterialService.Card complete(long user, String id) throws IOException {
-        task(user, id, false);
+        Task initial = lookup(user, id);
+        if (initial.status.equals("COMPLETED")) return replay(user, initial);
+        try (var lock = progress.lock(id, true)) {
+            Task current = lookup(user, id);
+            if (current.status.equals("COMPLETED")) return replay(user, current);
+            var result = merge(user, id);
+            progress.clear(id);
+            return result;
+        }
+    }
+
+    private MaterialService.Card replay(long user, Task task) {
+        return MaterialService.Card.from(materials.video(user, Long.parseLong(task.videoId)));
+    }
+
+    private MaterialService.Card merge(long user, String id) throws IOException {
         try (var permit = slots.acquire(user, true); var work = storage.begin(user)) {
             Merge merge = tx.execute(status -> prepare(user, id));
             try {
@@ -241,14 +333,14 @@ public class VideoUploadService {
         record Cleanup(String upload, int index, String key) {}
         var parts = db.query("""
                 SELECT p.upload_id,p.part_index,p.object_key FROM video_upload_parts p JOIN video_uploads u USING(upload_id)
-                WHERE u.status IN ('COMPLETED','EXPIRED','FAILED') LIMIT 500
+                WHERE u.status IN ('COMPLETED','EXPIRED','FAILED','ABORTED') LIMIT 500
                 """, (rs, n) -> new Cleanup(rs.getString(1), rs.getInt(2), rs.getString(3)));
         for (var part : parts) {
             storage.removePart(part.key);
             db.update("DELETE FROM video_upload_parts WHERE upload_id=? AND part_index=?", part.upload, part.index);
         }
         db.update("""
-                DELETE FROM video_uploads WHERE expires_at<=NOW()-INTERVAL 1 DAY AND status IN ('COMPLETED','EXPIRED','FAILED')
+                DELETE FROM video_uploads WHERE expires_at<=NOW()-INTERVAL 1 DAY AND status IN ('EXPIRED','FAILED','ABORTED')
                 AND NOT EXISTS (SELECT 1 FROM video_upload_parts p WHERE p.upload_id=video_uploads.upload_id)
                 """);
     }

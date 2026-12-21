@@ -24,6 +24,17 @@ public class VideoUploadController {
         return uploads.create(Long.parseLong(principal.getName()), init);
     }
 
+    @GetMapping("/{id}")
+    public VideoUploadService.Task status(Principal principal, @PathVariable String id) {
+        return uploads.status(Long.parseLong(principal.getName()), id);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(NO_CONTENT)
+    public void abandon(Principal principal, @PathVariable String id) {
+        uploads.abandon(Long.parseLong(principal.getName()), id);
+    }
+
     @PutMapping(value = "/{id}/parts/{index}", consumes = "application/octet-stream")
     public VideoUploadService.Receipt part(Principal principal, @PathVariable String id, @PathVariable int index,
                                          HttpServletRequest request) throws IOException {
@@ -38,6 +49,13 @@ public class VideoUploadController {
     }
 
     record Incomplete(String code, String message, List<Integer> missingParts) {}
+
+    @ExceptionHandler({org.redisson.client.RedisException.class,
+            org.springframework.data.redis.RedisConnectionFailureException.class})
+    @ResponseStatus(SERVICE_UNAVAILABLE)
+    Incomplete unavailable() {
+        return new Incomplete("UPLOAD_UNAVAILABLE", "上传服务暂不可用，请稍后重试", List.of());
+    }
 
     @ExceptionHandler(VideoUploadService.MissingParts.class)
     @ResponseStatus(CONFLICT)

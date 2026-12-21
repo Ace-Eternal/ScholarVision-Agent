@@ -4,6 +4,7 @@ import com.scholarvision.exception.BusinessException;
 import io.minio.GetObjectArgs;
 import io.minio.MinioClient;
 import io.minio.RemoveObjectArgs;
+import io.minio.StatObjectArgs;
 import io.minio.UploadObjectArgs;
 import io.minio.errors.ErrorResponseException;
 import java.io.IOException;
@@ -75,6 +76,21 @@ public class FileStorageService {
     public void requireMinio() {
         if (!remote) throw new BusinessException(SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE",
                 "分片上传需要配置 MinIO");
+    }
+
+    public boolean hasPart(String key, long size) {
+        requireMinio();
+        try {
+            long actual = client.statObject(StatObjectArgs.builder().bucket(bucket).object(key).build()).size();
+            if (actual == size) return true;
+            removePart(key);
+            return false;
+        } catch (ErrorResponseException ex) {
+            if ("NoSuchKey".equals(ex.errorResponse().code())) return false;
+            throw unavailable(key, ex);
+        } catch (Exception ex) {
+            throw unavailable(key, ex);
+        }
     }
 
     public InputStream openPart(String key) {
