@@ -2,9 +2,22 @@
 
 2026-12-21 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
+## V1.1 · 音频与论文并行解析
+
+2026-12-21 · Codex · 已完成 Step 1～8 和公共 Step 10。按要求跳过 Step 9 闭卷，已写入全部参考答案，未逐题评分。**下次从 [V1.2 Step 1](ScholarVision-Roadmap.md#sv-1-2) 开始**，先在 V1.1 观察执行中与排队任务的存储位置，预测停机影响。尚未接入 RocketMQ。
+
+[单页复习卡](docs/learn/v1.1.md) · [30 道题与答案](docs/learn/v1.1/interview.md) · [从基线到设计](docs/learn/v1.1/step1-5.md)
+
+[运行与验收](docs/learn/v1.1/step6.md) · [源码断点](docs/learn/v1.1/step7.md) · [复测记录](docs/learn/v1.1/step8.md)
+
+- main 基线 295426e。本地提交 6a8de25（并行实现与测试）、15109bc（实验夹具与数据）、ef2b505（复习卡、题库与笔记）。本条随第四笔索引与交接提交归档，无其他待提交改动。未推送，换机前用 git log --oneline origin/main..HEAD 核对并携带本地提交。
+- JDK 21、Maven、FFmpeg、ffprobe、MySQL 8、Redis 5、MinIO，网页另需 Node 24。归档时 MySQL 3306、MinIO 19408/19409 在监听，实验 Redis 19579 已停，19711 和 19782 未监听。沿用 Flyway V6，未新增迁移。默认本地 storage，隔离复测用随机测试库、会话前缀和 sv10minio 私有桶。MinIO 数据在 .local/minio10/data。
+- 后端全量 47/47，MinIO 专项 12/12（含重复用例），BenchmarkIT 冒烟 1/1。模拟对照单条中位数降低 32.8%，四并发活跃业务线程峰值 2 → 6。真实小样本仅验证 FFmpeg 与 PDFBox。真实模型、持续吞吐、OCR 未测。忽略中断的任务可延迟清理，重启恢复尚未实现。
+- 两份样本已随仓库保存在 fixtures/v0.1。换机按 [环境说明](docs/learn/v1.0/minio.md) 重建服务及本地配置。需要原始数据时另备份配套数据库、桶和本地文件。按需保留脱敏日志 .local/v11run、.local/v11bench、.local/v11real 和 .codex/v11-socket.log。不要提交凭据。
+
 ## V1.0 · 有界线程池学习进度
 
-**下次从 [V1.1 Step 1](ScholarVision-Roadmap.md#sv-1-1) 开始**，先追踪单条任务的串行耗时。V1.0 Step 1～8 和公共 Step 10 已完成。按要求跳过 Step 9 的逐题闭卷口试，直接归档参考答案。未开始 V1.1。
+V1.0 Step 1～8 和公共 Step 10 已完成。按要求跳过 Step 9 的逐题闭卷口试，直接归档参考答案。
 
 [单页复习卡](docs/learn/v1.0.md) · [15 题与 SSE 追问](docs/learn/v1.0/interview.md) · [原理、设计与取舍](docs/learn/v1.0/step5.md)
 

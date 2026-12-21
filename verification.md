@@ -90,3 +90,15 @@ V5 迁移测试 4 项通过，前端构建通过。双实例媒体回归 2 项�
 2026-12-21T21:05:20 Codex V1.0 Step 8 MinIO 补测完成。MinIO 19408 私有桶 sv10minio 与 4 个原件哈希通过，匿名访问 403。同步 63 成功，异步 30 成功 33 拒绝。MinIO 专项 4/4，真实浏览器 #76 报告 #98 通过。额外突发 4/6 导致原脚本断言失败，已保留 minio-burst.tsv，改为分阶段确认工人启动后通过 5/6，重启遗留 5 条。详见 docs/learn/v1.0/step8.md 与 .local/minio10/ 的 sync.log、async.log、gate.log、browser.log。
 
 2026-12-21T21:17:18 Codex V1.0 Step 10 · 复习卡 docs/learn/v1.0.md、设计笔记 step5.md、题库 interview.md 和交接已归档。Step 9 按要求改书面题解，未逐题口试。Node 本地复核 243 个链接目标、16 个唯一题号及回答、126 条并发记录与 5 条重启遗留，git diff --check 通过。本步仅改文档，未重跑应用测试。
+
+2026-12-21 Codex V1.1 Step 1 · 295426e · backend 下 mvn -o -Dtest=AnalysisTaskApiTest#acceptsBeforeModelReturnsAndRestrictsOwnership -Dsv.test.backend=minio -Dspring.config.additional-location=file:../.local/minio10/gate.properties -Dmaven.surefire.debug test。1/1 通过。仅单任务集成验证，未跑额外单测、浏览器或真实模型。完整输出 .codex/v11-maven.log 和 .codex/v11-socket.log。
+
+2026-12-21 Codex V1.1 Step 2–3 · SerialBaselineTest 1/1 通过，5 条时间线顺序校验通过。复现命令见 docs/learn/v1.1/step2-3.md，原始数据 baseline.txt，完整 Maven 输出 .local/v11/baseline.log。仅隔离集成测试和只读审查，未测试真实模型、子线程异常或全量回归。
+
+## 2026-12-21 · Codex · V1.1 Step 6～8
+
+后端本地全量 47/47、MinIO 专项 12/12（部分重跑）、BenchmarkIT 冒烟 1/1 通过。固定延迟两版各 15 条，单条中位数 6081 → 4086 ms，四并发整批 12103 → 8105 ms。已逐条检查汇合顺序和重叠。损坏 PDF、ASR 超时、解析队满均无生成、无成功报告。真实 FFmpeg 与 PDFBox 小样本 1/1，模型为模拟。持续吞吐、生产资源限制与真实模型未测。命令与原始数据见 docs/learn/v1.1/step6.md、step8.md、faults.txt。完整输出在 .local/v11run/{full,minio,smoke}.log、.local/v11bench/{serial,parallel}.log、.local/v11real/real.log。
+
+## 2026-12-21 · Codex · V1.1 Step 10
+
+按要求跳过逐题口试。[题库](docs/learn/v1.1/interview.md) 共 8 个主题，编号 1～30 连续，每题均有参考答案。[复习卡](docs/learn/v1.1.md) 和交接入口已核对。两版各 15 条记录重新计算，单任务、四并发整批、重叠时间中位数分别为 6081/12103/0 与 4086/8105/2007 ms。Step 10 未修改业务代码，沿用 Step 8 测试结果。

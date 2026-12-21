@@ -1,4 +1,10 @@
-# ScholarVision · V1.0
+# ScholarVision · V1.1
+
+2026-12-21 · Codex · 音频转写与论文取文并行，两路成功后生成一次报告。固定延迟对照中，单任务中位数从 6.081 秒降至 4.086 秒。真实模型和持续吞吐尚未验证。
+
+[复习卡](docs/learn/v1.1.md) · [30 道面试题与参考答案](docs/learn/v1.1/interview.md) · [运行与验收](docs/learn/v1.1/step6.md) · [实验数据](docs/learn/v1.1/step8.md) · [换机交接](HANDOFF.md)
+
+### V1.0 有界线程池
 
 [单页复习卡](docs/learn/v1.0.md) · [16 道面试题与参考答案](docs/learn/v1.0/interview.md) · [线程池设计取舍](docs/learn/v1.0/step5.md) · [换机交接](HANDOFF.md)
 
