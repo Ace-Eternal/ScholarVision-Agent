@@ -2,9 +2,18 @@
 
 2026-12-21 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
-## V0.5a · 授权链接同步导入视频
+## V1.0 · 有界线程池学习进度
 
-**下次从 [V1.0 Step 1](ScholarVision-Roadmap.md#sv-1-0) 继续。** 使用已上传的短视频和文字论文，给本地模型设置 5 秒延迟，观察同步分析请求何时结束。链接导入的延迟实验供 V1.4a 使用。
+**下次继续 [Step 2 的数据判断](docs/learn/v1.0/step2.md#留给学习者)。** 用户要求先看数据，已展示三轮结果，尚未回答。等用户判断主要耗时环节及并发数变化对请求耗时和线程数的影响，再解释数据。随后进入 [Step 3](ScholarVision-Roadmap.md#sv-1-0-step-3)，只读追踪同步请求，保留最后一个判断给用户预测。
+
+业务基线为 main 上的 V0.5a（3fbfbc1）。本阶段已提交 [Step 1 浏览器实验](docs/learn/v1.0/step1.md)（46b8ea1）和 [Step 2 并发实验](docs/learn/v1.0/step2.md)（ca7b79a）。Step 3 尚未开始。现有接口直接返回完整报告，线程池实现安排在 Step 6。
+
+- 用户已允许使用项目已有的 mock。固定输入为 report.mp4、paper-v1.pdf 和“基线提高了多少个百分点？”。仅给本地 LLM 设置 5000 ms 延迟。链接导入实验留给 V1.4a。
+- Step 1 使用 Vite 19702 和 Undertow 19701，首次完整观测收到 HTTP 201 用时 5133.75 ms，历史详情可读。复测报告 #3 成功。
+- Step 2 直连 Undertow 19711，MySQL 库及 Redis 前缀为 sv10step2，Redis 19579，MinIO 19408 使用 V0.5a 实验桶 sv05aimport。首次实验及脚本复测各 63 个独立请求，全部创建并读回，ASR、LLM 每次各调用一次。三项应用端口交接时均在监听，换机时按实验文档重新配置。
+- [首次实验完整数据](docs/learn/v1.0/requests.tsv)随 Git 保存，包含全部三轮。旧机 .local/v10/ 下保留 observe.log、1797847765919/（首次测量）、1797847920112/（脚本复测）及 access/access_log.log。继续读源码无需恢复旧库。未测超过 16 并发的负载，也未运行完整 Maven 测试集。
+
+## V0.5a · 授权链接同步导入视频
 
 Step 1～8 和公共 Step 10 已完成。按要求简化 Step 9，归档四题与答案，未逐题口试。
 
@@ -63,7 +72,7 @@ V0.4 Step 1～8 及公共 Step 10 已完成。按用户要求跳过 Step 9 逐�
 
 ## 给下一台电脑上的 Codex
 
-> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.5a 运行说明](docs/learn/v0.5a/step6.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。媒体实验无需调用模型。不调用付费模型，不向外部上传材料，不自动 push。
+> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V1.0 并发基线](docs/learn/v1.0/step2.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。不调用付费模型，不向外部上传材料，不自动 push。
 
 ## 通过 GitHub 交接
 
@@ -137,4 +146,4 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。实验
 ## 后续顺序
 
 1. V0.2a 代码基线为 4c53610。短会话下页面可能先清空，服务端仍接受令牌。回修时对齐有效期基准，区分本地清理与服务端确认失效，用慢登录、短 TTL、退出重放复测。详见[失败样本](docs/learn/v0.2a/step8.md)。本轮仅归档，未修复。
-2. 下一张路线卡为 [V1.0 Step 1](ScholarVision-Roadmap.md#sv-1-0)。复习 V0.5 时可从[题库](docs/learn/v0.5/interview.md)第 14 题继续。
+2. V1.0 当前进度见文首。复习 V0.5 时可从[题库](docs/learn/v0.5/interview.md)第 14 题继续。
