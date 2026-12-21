@@ -2,13 +2,14 @@
 
 2026-12-21 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
-**V0.3a 已完成媒体功能和并发迁移复测，Step 9 材料已归档。** 会话练习涵盖播放鉴权、取消下载和并发控制，尚未按最终题单逐题口试。见[单页复习卡](docs/learn/v0.3a.md)、[20 道题与参考答案](docs/learn/v0.3a/interview.md)、[源码笔记](docs/learn/v0.3a/step7.md)和[验收报告](docs/learn/v0.3a/step8.md)。
+**V0.3a 已完成媒体功能、并发迁移复测和 [Step 10 文档归档与交接](ScholarVision-Roadmap.md#sv-step-10)。** Step 9 会话练习涵盖播放鉴权、取消下载和并发控制，尚未按最终题单逐题口试。见[单页复习卡](docs/learn/v0.3a.md)、[20 道题与参考答案](docs/learn/v0.3a/interview.md)、[源码笔记](docs/learn/v0.3a/step7.md)和[验收报告](docs/learn/v0.3a/step8.md)。
 
 | 内容 | 本地提交 |
 | --- | --- |
 | macOS 样本音轨摘要、V4 与并发迁移保护 | 9d30ede、982736e |
 | 媒体后端、资料卡、双实例回归 | ac392fa、05f260f、174a769 |
 | 设计与实验、复习与面试 | 48f6f1e、a5b2d68 |
+| 启动说明、学习索引、验证记录与换机交接 | 007e940 |
 
 本次使用同机两个 JVM、原生 MinIO、MySQL 和 Redis。两个实例同时启动时，各自先获取同一个按库区分的 MySQL 命名锁。V4 升级在隔离库验证，旧后端不能直接使用 V4 库。存储离线时清理失败记录可查，尚未实现自动重试。单机与分布式信号量、租约续期、主动取消 FFmpeg 均属于设计讨论。
 
