@@ -18,7 +18,7 @@ watch(state, value => {
 </script>
 
 <template>
-  <header><nav><span class="logo"><BookOpen /></span>ScholarVision <small>V0.2b</small>
+  <header><nav><span class="logo"><BookOpen /></span>ScholarVision <small>V0.3a</small>
     <span class="mode"><Activity :size="16"/> 本地模拟模式</span>
     <template v-if="state === 'active'">
       <strong :title="username">{{ username }}</strong>

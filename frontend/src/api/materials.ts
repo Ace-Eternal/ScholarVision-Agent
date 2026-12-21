@@ -7,6 +7,15 @@ export interface Material {
   fileName: string
   sizeBytes: number
   createdAt: string
+  hasCover: boolean
+  durationMs: number | null
+  hasAudio: boolean | null
+}
+
+export function mediaTicket(id: string, purpose: 'stream' | 'audio') {
+  return authorized<{ url: string; expiresIn: number }>({
+    url: '/api/videos/' + id + '/tickets', method: 'post', params: { purpose }
+  })
 }
 interface MaterialPage {
   items: Material[]

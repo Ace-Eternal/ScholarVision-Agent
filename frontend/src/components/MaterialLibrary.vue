@@ -5,6 +5,8 @@ import { Film, FileText, Search, RefreshCw, Upload, CheckCircle2, ArrowRight } f
 import { analyze, listMaterials, uploadMaterial, type Kind, type Material } from '../api/materials'
 import type { ReportDetail } from '../types/report'
 import ReportResult from './ReportResult.vue'
+import VideoActions from './VideoActions.vue'
+import { authorized } from '../api/session'
 
 const types = {
   videos: { label: '视频', icon: Film, ext: '.mp4', limit: 50 },
@@ -65,6 +67,29 @@ function choose(item: Material) {
   selected.value[kind.value] = selected.value[kind.value]?.id === item.id ? undefined : item
   report.value = undefined
   analysisError.value = ''
+}
+
+async function removeVideo(item: Material) {
+  if (!window.confirm('确认删除视频「' + item.fileName + '」？删除后无法播放、导出音频或再次分析。已有报告将保留。')) return
+  uploadError.value = notice.value = ''
+  try {
+    const { cleaned } = await authorized<{ cleaned: boolean }>({
+      method: 'delete', url: '/api/videos/' + item.id, timeout: 90000
+    })
+    if (selected.value.videos?.id === item.id) selected.value.videos = undefined
+    notice.value = cleaned ? '视频已删除。' : '视频已从资料库删除，存储文件尚未清理完成。'
+    if (kind.value === 'videos') await load(true)
+  } catch (e) {
+    uploadError.value = message(e, '删除结果未知，请刷新资料确认。')
+  }
+}
+
+function reuse(item: Material) {
+  selected.value.videos = item
+  report.value = undefined
+  analysisError.value = ''
+  if (!selected.value.papers) switchKind('papers')
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 async function upload(event: Event) {
@@ -159,7 +184,8 @@ onMounted(() => load(true))
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="uploadError" role="alert">{{ uploadError }}</p>
     <div v-if="items.length" class="cards">
-      <button v-for="item in items" :key="item.id" :data-id="item.id" :disabled="analyzing"
+      <article v-for="item in items" :key="kind + item.id">
+      <button :data-id="item.id" :disabled="analyzing"
               :aria-pressed="selected[kind]?.id === item.id" @click="choose(item)">
         <span class="line">
           <component :is="types[kind].icon" /><small>#{{ item.id }}</small>
@@ -168,6 +194,9 @@ onMounted(() => load(true))
         <strong :title="item.fileName">{{ item.fileName }}</strong>
         <small>{{ formatSize(item.sizeBytes) }} · {{ item.createdAt.replace('T', ' ').slice(0, 16) }}</small>
       </button>
+      <VideoActions v-if="kind === 'videos'" :item="item" :disabled="analyzing || uploading"
+                    @remove="removeVideo(item)" @reuse="reuse(item)" />
+      </article>
     </div>
     <p v-if="loadError" role="alert">{{ loadError }}<button @click="load()">重试</button></p>
     <div v-else class="empty" role="status">
@@ -192,7 +221,8 @@ input[type=search] { min-width:0; flex:1; font:inherit; border:none; color:inher
 button svg,form[role=search] button { flex:none }
 .cards,.choices { display:grid; gap:12px; margin-top:16px; grid-template-columns:repeat(auto-fill,minmax(min(244px,100%),1fr)) }
 .cards button,.choices button { padding:15px; border:1px solid #dbe6e5; border-radius:12px; min-width:0; text-align:left }
-.cards button { display:block }
+.cards article { min-width:0 }
+.cards button { display:block; width:100% }
 .cards button:hover,.choices button:hover,.cards button[aria-pressed=true] { background:#f1faf7; border-color:#289889; text-decoration:none }
 .cards strong { margin:8px 0 2px }
 .line small { margin-right:auto }
