@@ -1,4 +1,8 @@
-# ScholarVision · V0.4
+# ScholarVision · V0.5
+
+[断点续传复习卡](docs/learn/v0.5.md) · [30 道面试题与参考答案](docs/learn/v0.5/interview.md) · [运行说明](docs/learn/v0.5/step6.md) · [源码与断点](docs/learn/v0.5/step7.md) · [实验报告](docs/learn/v0.5/step8.md)
+
+### V0.4 分片上传资料
 
 [分片上传复习卡](docs/learn/v0.4.md) · [30 道面试题与参考答案](docs/learn/v0.4/interview.md) · [运行说明](docs/learn/v0.4/step6.md) · [源码与断点](docs/learn/v0.4/step7.md) · [实验报告](docs/learn/v0.4/step8.md)
 
@@ -18,7 +22,9 @@
 
 ## 上传与解析
 
-配置私有 MinIO 后，资料库对超过 5 MiB 的 MP4 启用分片上传，最大 2 GiB，时长上限 5 分钟。浏览器最多并发上传 3 片，后端按编号合并并校验 SHA-256。刷新页面后需要重新登录并重新上传。本地存储模式仅支持视频直传，上限 50 MiB。启动时 Flyway V5 新增两张上传表，升级前请备份，旧后端无法直接使用 V5 库。
+配置私有 MinIO 后，资料库对超过 5 MiB 的 MP4 启用分片上传，最大 2 GiB，时长上限 5 分钟。浏览器最多并发上传 3 片，后端按编号合并并校验 SHA-256。本地存储模式仅支持视频直传，上限 50 MiB。V0.5 沿用 Flyway V5 的两张上传表。
+
+上传中刷新页面后，重新登录原账号并选择相同文件。在任务创建后 24 小时内，浏览器会补传服务端确认缺失的分片。点击“放弃上传”会终止该任务，后台定期回收临时对象。完成响应丢失时，浏览器可用同一任务重试合并请求。详见[双实例运行与验证](docs/learn/v0.5/step6.md)。
 
 资料库上传 MP4 后点击“刷新资料”。视频卡片支持封面、拖动播放、导出 MP3、取消下载、再次分析和删除。静音视频可保存和播放。导出音频需要 FFmpeg 支持 libmp3lame。
 
@@ -32,9 +38,11 @@
 | POST /api/user/login | 200，返回随机 Bearer 令牌与有效期。错误凭据 401，达到失败窗口限制后 429 |
 | POST /api/user/logout | 204，仅撤销当前令牌 |
 | GET /api/videos、/api/papers | 按用户和 ID 倒序取页，limit 默认 24，范围 1–100，before 为展示末项 ID，q 为文件名包含搜索。返回 items、hasMore、nextBefore、chunkedVideos |
-| POST /api/videos/uploads | 初始化任务，返回上传 ID、分片大小、数量、并发上限与过期时间 |
+| POST /api/videos/uploads | 初始化或恢复同一账号、大小和文件摘要对应的有效任务 |
+| GET /api/videos/uploads/{id} | 查询任务状态，上传中返回核实后的 uploadedParts |
+| DELETE /api/videos/uploads/{id} | 放弃上传中的任务，成功返回 204 |
 | PUT /api/videos/uploads/{id}/parts/{index} | 提交二进制分片和 X-Chunk-SHA256，编号从 0 开始 |
-| POST /api/videos/uploads/{id}/complete | 核验分片并合并，201 返回资料卡，缺片返回 409 和 missingParts |
+| POST /api/videos/uploads/{id}/complete | 首次完成与成功重试均返回 201 和视频资料卡，缺片返回 409 和 missingParts，原视频已删除返回 410 |
 | POST /api/videos、/api/papers | 单个 multipart 字段 file，201 返回资料卡。账号内同类型同内容复用资料 ID 与首次名称 |
 | GET /api/videos/{id}/cover | 获取 JPEG 封面，缺少封面时页面显示占位图 |
 | POST /api/videos/{id}/tickets | purpose 为 stream 或 audio，返回绑定路径与登录会话的 10 分钟凭证地址 |
@@ -99,4 +107,4 @@ curl.exe -i http://127.0.0.1:5173/api/reports
 
 上述匿名请求预期均为 401 SESSION_INVALID，登录后的列表按创建时间、ID 倒序，仅返回本人摘要。
 
-需求及样本见 [V0.4 路线图](ScholarVision-Roadmap.md#sv-0-4) 和 [样本说明](fixtures/v0.1/README.md)。
+需求及样本见 [V0.5 路线图](ScholarVision-Roadmap.md#sv-0-5) 和 [样本说明](fixtures/v0.1/README.md)。

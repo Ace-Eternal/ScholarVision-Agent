@@ -2,9 +2,29 @@
 
 2026-12-21 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
+## V0.5 · 断点续传
+
+**下次从 [V0.5a Step 1](ScholarVision-Roadmap.md#sv-0-5a) 继续。** 先追踪本地文件从选择到入库的路径，区分依赖浏览器文件和网络导入可复用的部分。默认只运行本地下载源，不向外部发送请求。
+
+V0.5 Step 1～8 和公共 Step 10 已完成。Step 9 第 1 题在提示下复习，第 2～13 题已作答。按用户要求直接归档，余下 17 题尚未口试。
+
+[复习卡](docs/learn/v0.5.md) · [30 道题与参考回答](docs/learn/v0.5/interview.md) · [进度丢失理解题](docs/learn/v0.5/step4.md) · [选型](docs/learn/v0.5/step5.md) · [运行说明](docs/learn/v0.5/step6.md) · [源码断点](docs/learn/v0.5/step7.md) · [实验记录](docs/learn/v0.5/step8.md)
+
+### Git 与本机环境
+
+- `main` 基线 `b965efe`。后端 `2ed7091`，前端 `977cdf7`，双实例测试 `9eb74e1`，设计与实验 `f9b703a`，复习卡和题库 `a7b6f23`。交接、路线及索引随最后一笔文档提交保存。本版六笔提交仅在本地，归档范围内没有其他待提交改动。换机前核对 `git status -sb` 和 `git log --oneline origin/main..HEAD`。
+- 依赖 JDK 21、Node.js 24、MySQL 8、Redis、私有 MinIO、FFmpeg 和 ffprobe。Redisson 3.52.0 由 Maven 引入。沿用 Flyway V5，无新增迁移。MySQL 保存任务、分片和完成回执，MinIO 保存临时对象、原件及封面。
+- 归档时 Vite 18602 代理后端 19501，匿名访问列表返回 401。MySQL 3306、独立 Redis 19579 和 MinIO 19408 运行中。实验库、鉴权前缀及桶名均为 `sv05isolated`。第二个后端 19503、重启实验 19509 和预览 19502 已停止。后端本机目录为 `.local/v05/data19501/`。共享 Redis 6379 不用于本版故障实验。
+
+### 验证与交接材料
+
+- 前端构建、后端打包、双实例续传、11 片乱序及媒体回归通过。25 MiB 视频确认四片后刷新，只补传 5 MiB。截断完成响应后，浏览器重试得到同一个视频 ID。隔离 Redis 恢复和应用重启后进度可查。
+- 本机保留 `.local/v05/` 下的 `web.cjs`、`fault.mjs`、`step8.md`、实验日志及 `tasks.tsv`、`objects.json`。换机复测需另行携带授权样本 `.local/v04/s8/26214400.mp4` 和 `.local/v04/eleven.mp4`，按需携带上述脚本及脱敏证据。脚本含本机端口与路径，换机需重新配置。不要复制凭据或整份实验目录。
+- 进度查询仍核实 MySQL 与 MinIO。定时清理依赖数据库明细，未覆盖崩溃遗留的无记录对象。合并中途进程退出没有自动恢复机制。未跑完整 Maven 测试集、完整 2 GiB 上传、自然等待 24 小时、合并时强制终止或长时间续约失效。
+
 ## V0.4 · 分片上传
 
-**下次从 [V0.5 Step 1](ScholarVision-Roadmap.md#sv-0-5) 继续。** 在现有版本复现刷新中断，核对浏览器与服务端各自保留的任务和分片。V0.4 Step 1～8 及公共 Step 10 已完成。按用户要求跳过 Step 9 逐题口试，已归档全部 30 道题及答案。第 27 题涉及 Step 7 的重试练习。
+V0.4 Step 1～8 及公共 Step 10 已完成。按用户要求跳过 Step 9 逐题口试，已归档全部 30 道题及答案。第 27 题涉及 Step 7 的重试练习。
 
 [复习卡](docs/learn/v0.4.md) · [面试题与答案](docs/learn/v0.4/interview.md) · [方案比较](docs/learn/v0.4/step5.md) · [启动与验证](docs/learn/v0.4/step6.md) · [源码断点](docs/learn/v0.4/step7.md) · [实验与故障复现](docs/learn/v0.4/step8.md)
 
@@ -31,7 +51,7 @@
 
 ## 给下一台电脑上的 Codex
 
-> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.4 运行说明](docs/learn/v0.4/step6.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。媒体实验无需调用模型。不调用付费模型，不向外部上传材料，不自动 push。
+> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.5 运行说明](docs/learn/v0.5/step6.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。媒体实验无需调用模型。不调用付费模型，不向外部上传材料，不自动 push。
 
 ## 通过 GitHub 交接
 
@@ -105,4 +125,4 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。实验
 ## 后续顺序
 
 1. V0.2a 代码基线为 4c53610。短会话下页面可能先清空，服务端仍接受令牌。回修时对齐有效期基准，区分本地清理与服务端确认失效，用慢登录、短 TTL、退出重放复测。详见[失败样本](docs/learn/v0.2a/step8.md)。本轮仅归档，未修复。
-2. 下一张路线卡为 [V0.5 Step 1](ScholarVision-Roadmap.md#sv-0-5)。复习 V0.4 时可从[第 1 题](docs/learn/v0.4/interview.md)开始。
+2. 下一张路线卡为 [V0.5a Step 1](ScholarVision-Roadmap.md#sv-0-5a)。复习 V0.5 时可从[题库](docs/learn/v0.5/interview.md)第 14 题继续。
