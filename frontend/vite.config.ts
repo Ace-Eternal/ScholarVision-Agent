@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => {
   const port = Number(loadEnv(mode, '.', 'SV_API_PORT').SV_API_PORT ?? 8080)
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('SV_API_PORT 无效')
   return {
+    define: { 'import.meta.env.SV_API_PORT': JSON.stringify(port) },
     plugins: [vue()],
     server: {
       host: '127.0.0.1',

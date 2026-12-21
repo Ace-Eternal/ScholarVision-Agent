@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { uploadVideo } from '../api/videoUpload'
+import { uploadVideo, type Abandon } from '../api/videoUpload'
 import axios from 'axios'
 import { Film, FileText, Search, RefreshCw, Upload, CheckCircle2, ArrowRight } from 'lucide-vue-next'
 import { analyze, listMaterials, uploadMaterial, type Kind, type Material } from '../api/materials'
@@ -22,6 +22,7 @@ const loading = ref(false)
 const uploading = ref(false)
 const chunkedVideos = ref<boolean>()
 const progress = ref('')
+const abandon = ref<Abandon>()
 let uploadController: AbortController | undefined
 onUnmounted(() => uploadController?.abort())
 const loadError = ref('')
@@ -98,6 +99,23 @@ function reuse(item: Material) {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+async function abandonUpload() {
+  const action = abandon.value
+  if (!action) return
+  abandon.value = undefined
+  uploadController?.abort()
+  progress.value = '正在放弃上传…'
+  try {
+    await action()
+    notice.value = '已放弃上传。'
+  } catch (e) {
+    uploadError.value = message(e, '无法确认放弃结果，请重新选择文件核对进度。')
+  } finally {
+    progress.value = ''
+    uploading.value = false
+  }
+}
+
 async function upload(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -116,15 +134,19 @@ async function upload(event: Event) {
   uploadController = controller
   try {
     const saved = chunked && file.size > 5 * 1024 ** 2
-      ? await uploadVideo(file, text => { progress.value = text }, controller.signal)
+      ? await uploadVideo(file, text => { progress.value = text }, controller.signal,
+          action => { abandon.value = action })
       : await uploadMaterial(kind.value, file)
     notice.value = '已保存「' + saved.fileName + '」，刷新资料后可查看。同一内容只保留一份。'
   } catch (e) {
-    uploadError.value = message(e, '上传失败，请检查文件后重试。')
+    if (!controller.signal.aborted) uploadError.value = message(e, '上传失败，请检查文件后重试。')
   } finally {
-    controller.abort()
-    progress.value = ''
-    uploading.value = false
+    if (!controller.signal.aborted) {
+      controller.abort()
+      abandon.value = undefined
+      progress.value = ''
+      uploading.value = false
+    }
   }
 }
 
@@ -197,6 +219,7 @@ onMounted(() => load(true))
     </div>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="progress" role="status">{{ progress }}</p>
+    <button v-if="abandon" @click="abandonUpload">放弃上传</button>
     <p v-if="uploadError" role="alert">{{ uploadError }}</p>
     <div v-if="items.length" class="cards">
       <article v-for="item in items" :key="kind + item.id">

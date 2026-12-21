@@ -8,6 +8,7 @@ interface Login {
 }
 
 export const username = ref('')
+export const userId = ref<number>()
 export const notice = ref('')
 export const state = ref<'guest' | 'active' | 'unavailable' | 'leaving' | 'retryLogout'>('guest')
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sv-session') : null
@@ -27,6 +28,7 @@ function clear(message: string) {
   window.clearTimeout(expiry)
   token = ''
   username.value = ''
+  userId.value = undefined
   state.value = 'guest'
   notice.value = message
 }
@@ -43,12 +45,13 @@ export async function authenticate(register: boolean, name: string, password: st
   clear('')
   token = data.token
   username.value = data.user.username
+  userId.value = data.user.id
   deadline = started + data.expiresIn * 1000
   expiry = window.setTimeout(() => clear('登录已过期，请重新登录。'), deadline - Date.now())
   state.value = 'active'
 }
 
-export async function authorized<T>(config: AxiosRequestConfig): Promise<T> {
+export async function authorized<T>(config: AxiosRequestConfig, operation?: AbortSignal): Promise<T> {
   const { signal } = requests
   if (!token || Date.now() >= deadline) {
     clear('登录已过期，请重新登录。')
@@ -56,7 +59,8 @@ export async function authorized<T>(config: AxiosRequestConfig): Promise<T> {
   }
   try {
     const result = await axios.request<T>({
-      timeout: 10000, ...config, signal, headers: { ...config.headers, Authorization: 'Bearer ' + token }
+      timeout: 10000, ...config, signal: operation ? AbortSignal.any([signal, operation]) : signal,
+      headers: { ...config.headers, Authorization: 'Bearer ' + token }
     })
     signal.throwIfAborted()
     return result.data
