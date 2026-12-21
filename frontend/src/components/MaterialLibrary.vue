@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { uploadVideo } from '../api/videoUpload'
 import axios from 'axios'
 import { Film, FileText, Search, RefreshCw, Upload, CheckCircle2, ArrowRight } from 'lucide-vue-next'
 import { analyze, listMaterials, uploadMaterial, type Kind, type Material } from '../api/materials'
@@ -19,6 +20,10 @@ const before = ref<string | null>(null)
 const selected = ref<Partial<Record<Kind, Material>>>({})
 const loading = ref(false)
 const uploading = ref(false)
+const chunkedVideos = ref<boolean>()
+const progress = ref('')
+let uploadController: AbortController | undefined
+onUnmounted(() => uploadController?.abort())
 const loadError = ref('')
 const uploadError = ref('')
 const notice = ref('')
@@ -47,6 +52,7 @@ async function load(reset = false) {
   try {
     const page = await listMaterials(kind.value, applied, before.value)
     if (current !== generation) return
+    chunkedVideos.value = page.chunkedVideos
     items.value.push(...page.items)
     before.value = page.hasMore ? page.nextBefore : null
   } catch (e) {
@@ -97,19 +103,27 @@ async function upload(event: Event) {
   const file = input.files?.[0]
   input.value = ''
   if (!file || uploading.value) return
-  const { ext, limit } = types[kind.value]
+  const { ext } = types[kind.value]
+  const chunked = kind.value === 'videos' && chunkedVideos.value
+  const limit = chunked ? 2048 : types[kind.value].limit
   notice.value = uploadError.value = ''
   if (!file.name.toLowerCase().endsWith(ext) || !file.size || file.size > limit * 1024 ** 2) {
     uploadError.value = '请选择非空的 ' + ext + ' 文件，最大 ' + limit + ' MiB。'
     return
   }
   uploading.value = true
+  const controller = new AbortController()
+  uploadController = controller
   try {
-    const saved = await uploadMaterial(kind.value, file)
+    const saved = chunked && file.size > 5 * 1024 ** 2
+      ? await uploadVideo(file, text => { progress.value = text }, controller.signal)
+      : await uploadMaterial(kind.value, file)
     notice.value = '已保存「' + saved.fileName + '」，刷新资料后可查看。同一内容只保留一份。'
   } catch (e) {
     uploadError.value = message(e, '上传失败，请检查文件后重试。')
   } finally {
+    controller.abort()
+    progress.value = ''
     uploading.value = false
   }
 }
@@ -170,7 +184,7 @@ onMounted(() => load(true))
       </div>
       <label class="upload">
         <Upload :size="16" />{{ uploading ? '上传中…' : '上传' + types[kind].label }}
-        <input type="file" :accept="types[kind].ext" :disabled="uploading" @change="upload">
+        <input type="file" :accept="types[kind].ext" :disabled="uploading || chunkedVideos === undefined" @change="upload">
       </label>
     </div>
     <div class="tools">
@@ -182,6 +196,7 @@ onMounted(() => load(true))
       <button @click="notice = ''; load(true)"><RefreshCw />刷新资料</button>
     </div>
     <p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="progress" role="status">{{ progress }}</p>
     <p v-if="uploadError" role="alert">{{ uploadError }}</p>
     <div v-if="items.length" class="cards">
       <article v-for="item in items" :key="kind + item.id">

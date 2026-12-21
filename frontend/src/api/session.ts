@@ -56,7 +56,7 @@ export async function authorized<T>(config: AxiosRequestConfig): Promise<T> {
   }
   try {
     const result = await axios.request<T>({
-      timeout: 10000, ...config, signal, headers: { Authorization: 'Bearer ' + token }
+      timeout: 10000, ...config, signal, headers: { ...config.headers, Authorization: 'Bearer ' + token }
     })
     signal.throwIfAborted()
     return result.data

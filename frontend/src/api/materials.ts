@@ -18,6 +18,7 @@ export function mediaTicket(id: string, purpose: 'stream' | 'audio') {
   })
 }
 interface MaterialPage {
+  chunkedVideos: boolean
   items: Material[]
   hasMore: boolean
   nextBefore: string | null
