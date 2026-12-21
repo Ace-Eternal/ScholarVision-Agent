@@ -4,6 +4,12 @@
 
 ## V1.0 · 有界线程池
 
+[单页复习卡](v1.0.md) · [16 道面试题与参考答案](v1.0/interview.md) · [原理与设计取舍](v1.0/step5.md)
+
+[本机 MinIO 环境](v1.0/minio.md) · [同机同步对照](v1.0/minio-sync.tsv) · [MinIO 异步复测](v1.0/minio-async.tsv) · [桶内原件核对](v1.0/minio-objects.tsv)
+
+2026-12-21 · Codex · [Step 6 运行与验收](v1.0/step6.md) · [Step 7 源码与断点](v1.0/step7.md) · [Step 8 复测与重启](v1.0/step8.md)
+
 [Step 1 浏览器时间线](v1.0/step1.md) · [Step 2 并发基线与复现](v1.0/step2.md) · [63 条请求记录](v1.0/requests.tsv)
 
 ## V0.5a · 授权链接同步导入视频

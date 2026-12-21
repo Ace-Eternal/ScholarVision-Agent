@@ -4,14 +4,21 @@
 
 ## V1.0 · 有界线程池学习进度
 
-**下次继续 [Step 2 的数据判断](docs/learn/v1.0/step2.md#留给学习者)。** 用户要求先看数据，已展示三轮结果，尚未回答。等用户判断主要耗时环节及并发数变化对请求耗时和线程数的影响，再解释数据。随后进入 [Step 3](ScholarVision-Roadmap.md#sv-1-0-step-3)，只读追踪同步请求，保留最后一个判断给用户预测。
+**下次从 [V1.1 Step 1](ScholarVision-Roadmap.md#sv-1-1) 开始**，先追踪单条任务的串行耗时。V1.0 Step 1～8 和公共 Step 10 已完成。按要求跳过 Step 9 的逐题闭卷口试，直接归档参考答案。未开始 V1.1。
 
-业务基线为 main 上的 V0.5a（3fbfbc1）。本阶段已提交 [Step 1 浏览器实验](docs/learn/v1.0/step1.md)（46b8ea1）和 [Step 2 并发实验](docs/learn/v1.0/step2.md)（ca7b79a）。Step 3 尚未开始。现有接口直接返回完整报告，线程池实现安排在 Step 6。
+[单页复习卡](docs/learn/v1.0.md) · [15 题与 SSE 追问](docs/learn/v1.0/interview.md) · [原理、设计与取舍](docs/learn/v1.0/step5.md)
 
-- 用户已允许使用项目已有的 mock。固定输入为 report.mp4、paper-v1.pdf 和“基线提高了多少个百分点？”。仅给本地 LLM 设置 5000 ms 延迟。链接导入实验留给 V1.4a。
-- Step 1 使用 Vite 19702 和 Undertow 19701，首次完整观测收到 HTTP 201 用时 5133.75 ms，历史详情可读。复测报告 #3 成功。
-- Step 2 直连 Undertow 19711，MySQL 库及 Redis 前缀为 sv10step2，Redis 19579，MinIO 19408 使用 V0.5a 实验桶 sv05aimport。首次实验及脚本复测各 63 个独立请求，全部创建并读回，ASR、LLM 每次各调用一次。三项应用端口交接时均在监听，换机时按实验文档重新配置。
-- [首次实验完整数据](docs/learn/v1.0/requests.tsv)随 Git 保存，包含全部三轮。旧机 .local/v10/ 下保留 observe.log、1797847765919/（首次测量）、1797847920112/（脚本复测）及 access/access_log.log。继续读源码无需恢复旧库。未测超过 16 并发的负载，也未运行完整 Maven 测试集。
+Git 分支 main。V0.5a 基线 3fbfbc1，已提交 46b8ea1（浏览器时间线）、ca7b79a（并发基线）、29611fe（Step 2 交接）。后续按主题提交 dda6428（后端与 V6 迁移）、be7131a（前端轮询）、88b79f3（实验与原始数据）、7bb0d0d（学习笔记和题库），最后一笔更新索引和交接。归档时仅本地提交，尚未推送。
+
+本机依赖 JDK 21、Node 24、FFmpeg、MySQL 8、Redis 5 和 MinIO。归档时 MySQL 3306、MinIO 19408/19409 在监听，实验 Redis 19579、后端 19711 和 Vite 19782 已停。对象保存在 .local/minio10/data，临时工作区为 .local/minio10/work。换机需重建 [MinIO 环境](docs/learn/v1.0/minio.md)、本地配置和凭据。若要保留原任务，另行备份 MySQL 库及对应桶，按需保留 .local/v10、.local/v10async 和 .local/minio10 的原始日志。当前 Windows 账号的加密凭据不能跨机直接使用。
+
+既有验证记录为后端全量 41/41，前端构建、模拟接口和真实浏览器联调通过，补跑 MinIO 专项 4/4。真实模型、生产容量、持续吞吐未测。页面仍用轮询，SSE 仅讨论过。
+
+[浏览器基线](docs/learn/v1.0/step1.md) · [同步并发数据](docs/learn/v1.0/step2.md) · [启动和测试](docs/learn/v1.0/step6.md) · [源码断点与预测题](docs/learn/v1.0/step7.md) · [复测和重启](docs/learn/v1.0/step8.md)
+
+Step 2～5 已讨论。资料库采用 2 个工作线程、3 个等待位和 AbortPolicy。Flyway V6 新增 analysis_tasks。网页每 2 秒查询任务，旧同步接口仍可用于对照。无自动接管、定时补偿或 MQ。Step 7 预测题留在文档，未进行现场问答。
+
+[本机 MinIO](docs/learn/v1.0/minio.md) 已补齐。2026-12-21 同机复测同步 63/63 成功，异步 30 成功、33 明确拒绝，受理 8～67 ms。额外六请求突发曾出现 4 次受理，闸门实验稳定验证 2 执行、3 等待、1 拒绝。重启后 #70、71 仍为 RUNNING，#72～74 仍为 QUEUED，留给 V1.2。新任务 #76 和报告 #98 已通过真实浏览器验证。隔离库、私有桶、Redis 前缀均为 sv10minio。历史 local 数据另见 [首次记录](docs/learn/v1.0/step8-local.md)。
 
 ## V0.5a · 授权链接同步导入视频
 

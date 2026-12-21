@@ -84,3 +84,9 @@ V5 迁移测试 4 项通过，前端构建通过。双实例媒体回归 2 项�
 后端打包（跳过 Maven 测试）、前端构建、导入接口、Chromium 页面和双实例续传回归通过。本机视频源延迟 5 秒，独立账号首次导入从点击到取得资料卡共 5,682 ms。原件回读摘要一致，重复提交复用同一视频，静音视频可入库。中断、超时、无效媒体、超限、来源限制和工具缺失均按预期拒绝，验收结束时两个实例的临时工作目录为空。
 
 见[运行命令](docs/learn/v0.5a/step6.md)及[实验对照](docs/learn/v0.5a/step8.md)。未验证公网下载、客户端中途断开、强制终止 JVM 或大规模并发。
+
+2026-12-21T20:55:25 Codex V1.0 Step 6～8 · mvn -o test 41/41，前端 build 和 Chrome 模拟接口 1/1 通过，真实联调 #70 到 #31 通过。三轮 63 次，30 成功，33 拒绝，重启遗留 5 个任务。MinIO 不可用，使用 local。命令和证据见 docs/learn/v1.0/step6.md、step8.md，完整日志 .local/v10async/full.log、run.log、.local/sv10browser/actual.log。
+
+2026-12-21T21:05:20 Codex V1.0 Step 8 MinIO 补测完成。MinIO 19408 私有桶 sv10minio 与 4 个原件哈希通过，匿名访问 403。同步 63 成功，异步 30 成功 33 拒绝。MinIO 专项 4/4，真实浏览器 #76 报告 #98 通过。额外突发 4/6 导致原脚本断言失败，已保留 minio-burst.tsv，改为分阶段确认工人启动后通过 5/6，重启遗留 5 条。详见 docs/learn/v1.0/step8.md 与 .local/minio10/ 的 sync.log、async.log、gate.log、browser.log。
+
+2026-12-21T21:17:18 Codex V1.0 Step 10 · 复习卡 docs/learn/v1.0.md、设计笔记 step5.md、题库 interview.md 和交接已归档。Step 9 按要求改书面题解，未逐题口试。Node 本地复核 243 个链接目标、16 个唯一题号及回答、126 条并发记录与 5 条重启遗留，git diff --check 通过。本步仅改文档，未重跑应用测试。

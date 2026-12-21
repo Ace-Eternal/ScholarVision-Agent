@@ -1,4 +1,12 @@
-# ScholarVision · V0.5a
+# ScholarVision · V1.0
+
+[单页复习卡](docs/learn/v1.0.md) · [16 道面试题与参考答案](docs/learn/v1.0/interview.md) · [线程池设计取舍](docs/learn/v1.0/step5.md) · [换机交接](HANDOFF.md)
+
+本机 MinIO 已配置。参见 [Windows 启动与复测](docs/learn/v1.0/minio.md) 和 [同机同步与异步对照](docs/learn/v1.0/step8.md)。应用仍默认使用本地磁盘，复测时通过专用配置启用 MinIO。
+
+2026-12-21 · Codex · 资料库分析现由独立线程池执行，Flyway V6 新增 analysis_tasks。网页显示任务编号，轮询至终态。进程异常退出后尚无自动恢复。[运行与验收](docs/learn/v1.0/step6.md) · [源码与断点](docs/learn/v1.0/step7.md) · [并发与重启实验](docs/learn/v1.0/step8.md)
+
+### V0.5a 链接导入资料
 
 [链接导入复习卡](docs/learn/v0.5a.md) · [4 道面试题](docs/learn/v0.5a/interview.md) · [运行说明](docs/learn/v0.5a/step6.md) · [源码与断点](docs/learn/v0.5a/step7.md) · [实验报告](docs/learn/v0.5a/step8.md)
 
@@ -56,7 +64,9 @@
 | GET /api/videos/{id}/stream | 完整响应 200，单段 Range 成功返回 206，越界或多段返回 416 |
 | GET /api/videos/{id}/audio | 导出第一条音轨为 MP3，无音轨时返回 422 |
 | DELETE /api/videos/{id} | 逻辑删除后清理无引用对象。cleaned=false 表示仍有清理失败项 |
-| POST /api/reports/from-materials | JSON 提交 videoId、paperId（十进制字符串）和 question。只能引用自己的资料，201 返回新报告 |
+| POST /api/analysis-tasks | JSON 提交自己的 videoId、paperId（十进制字符串）和 question。202 返回 taskId，队满返回 503 ANALYSIS_BUSY |
+| GET /api/analysis-tasks/{taskId} | 仅本人可查。返回 status、reportId、errorMessage，成功后按 reportId 获取报告 |
+| POST /api/reports/from-materials | 同步基线接口，参数同异步提交，201 返回新报告 |
 | POST /api/reports | 接收 video、paper、question。模拟分析成功后写入 MySQL，返回 201、id、createdAt 和报告详情 |
 | GET /api/reports | 200，按创建时间和 ID 倒序列出摘要 |
 | GET /api/reports/{id} | 200，按 ID 读取已保存的报告。非法编号返回 400，查无记录返回 404 |
