@@ -1,4 +1,8 @@
-# ScholarVision · V0.3a
+# ScholarVision · V0.4
+
+[分片上传复习卡](docs/learn/v0.4.md) · [30 道面试题与参考答案](docs/learn/v0.4/interview.md) · [运行说明](docs/learn/v0.4/step6.md) · [源码与断点](docs/learn/v0.4/step7.md) · [实验报告](docs/learn/v0.4/step8.md)
+
+### V0.3a 媒体管理资料
 
 [单页复习卡](docs/learn/v0.3a.md) · [20 道面试题与参考答案](docs/learn/v0.3a/interview.md) · [源码与知识点](docs/learn/v0.3a/step7.md) · [运行说明](docs/learn/v0.3a/step6.md) · [双实例验收](docs/learn/v0.3a/step8.md)
 
@@ -14,6 +18,8 @@
 
 ## 上传与解析
 
+配置私有 MinIO 后，资料库对超过 5 MiB 的 MP4 启用分片上传，最大 2 GiB，时长上限 5 分钟。浏览器最多并发上传 3 片，后端按编号合并并校验 SHA-256。刷新页面后需要重新登录并重新上传。本地存储模式仅支持视频直传，上限 50 MiB。启动时 Flyway V5 新增两张上传表，升级前请备份，旧后端无法直接使用 V5 库。
+
 资料库上传 MP4 后点击“刷新资料”。视频卡片支持封面、拖动播放、导出 MP3、取消下载、再次分析和删除。静音视频可保存和播放。导出音频需要 FFmpeg 支持 libmp3lame。
 
 运行后端和测试前，确认终端可执行 `ffmpeg -version` 和 `ffprobe -version`。集成测试使用仓库内的 fixtures/v0.1 样本和临时目录。请从 backend 目录启动，默认存储根目录为 ../storage，可通过 SV_STORAGE 指定绝对路径。
@@ -25,7 +31,10 @@
 | POST /api/user/register | JSON 提交 username、password，成功 201，重名 409 |
 | POST /api/user/login | 200，返回随机 Bearer 令牌与有效期。错误凭据 401，达到失败窗口限制后 429 |
 | POST /api/user/logout | 204，仅撤销当前令牌 |
-| GET /api/videos、/api/papers | 按用户和 ID 倒序取页，limit 默认 24，范围 1–100，before 为展示末项 ID，q 为文件名包含搜索。返回 items、hasMore、nextBefore |
+| GET /api/videos、/api/papers | 按用户和 ID 倒序取页，limit 默认 24，范围 1–100，before 为展示末项 ID，q 为文件名包含搜索。返回 items、hasMore、nextBefore、chunkedVideos |
+| POST /api/videos/uploads | 初始化任务，返回上传 ID、分片大小、数量、并发上限与过期时间 |
+| PUT /api/videos/uploads/{id}/parts/{index} | 提交二进制分片和 X-Chunk-SHA256，编号从 0 开始 |
+| POST /api/videos/uploads/{id}/complete | 核验分片并合并，201 返回资料卡，缺片返回 409 和 missingParts |
 | POST /api/videos、/api/papers | 单个 multipart 字段 file，201 返回资料卡。账号内同类型同内容复用资料 ID 与首次名称 |
 | GET /api/videos/{id}/cover | 获取 JPEG 封面，缺少封面时页面显示占位图 |
 | POST /api/videos/{id}/tickets | purpose 为 stream 或 audio，返回绑定路径与登录会话的 10 分钟凭证地址 |
@@ -39,7 +48,7 @@
 
 注册、登录允许匿名请求。播放和导出可用媒体凭证，其余接口要求 Bearer 凭证。历史只展示本人资料，详情不暴露文件路径。读取历史不调用模型，audioSeconds 为空，prompt 由当前模板重建。新原件和封面按账号、类型及 UUID 存放。分析 WAV 和导出 MP3 使用请求独立的临时目录。重复分析会创建新报告。数据库提交结果未知时保留原件。
 
-每次各一份 MP4（常见 MP4 品牌，含视频流和音轨，≤50 MiB、≤5 分钟）和文字 PDF（≤10 MiB、≤20 页、与转写合计 ≤20000 字符），问题去除首尾空白后 1～500 字符。ffprobe 检测限时 10 秒，FFmpeg 提取首条音轨限时 30 秒，输出 16 kHz 单声道 PCM 16 位 WAV。PDFBox 3.0.6 逐页提取，按页检查 15 秒预算，单页处理中不能强制中止。前端请求超时为 300 秒。
+直接提交到 POST /api/reports 时，每次各一份 MP4（常见 MP4 品牌，含视频流和音轨，≤50 MiB、≤5 分钟）和文字 PDF（≤10 MiB、≤20 页、与转写合计 ≤20000 字符），问题去除首尾空白后 1～500 字符。ffprobe 检测限时 10 秒，FFmpeg 提取首条音轨限时 30 秒，输出 16 kHz 单声道 PCM 16 位 WAV。PDFBox 3.0.6 逐页提取，按页检查 15 秒预算，单页处理中不能强制中止。前端分析请求超时为 300 秒。
 
 ## 本地模拟
 
@@ -52,7 +61,7 @@ ASR 根据音轨 PCM 摘要匹配样本卡的预置稿（resources/mock/report.t
 需要 JDK 21、Node 22.12+、MySQL 8（127.0.0.1:3306）与 Redis（默认 127.0.0.1:6379）。先读[迁移说明](docs/learn/v0.2b/run.md)。新项目只需建空库，应用启动将执行 Flyway。旧版 database/schema.sql 留作 V0.2a 升级夹具。以下示例用独立库名，避免接管已有开发库。
 
 ```sql
-CREATE DATABASE scholarvision_v03a CHARACTER SET utf8mb4;
+CREATE DATABASE scholarvision_v04 CHARACTER SET utf8mb4;
 ```
 
 在仓库根目录的 `.local/application.properties` 中填写 `spring.datasource.password` 属性，用户名默认 root，可用 `spring.datasource.username` 覆盖。也可使用环境变量 SPRING_DATASOURCE_USERNAME 和 SPRING_DATASOURCE_PASSWORD。该本地文件不提交。集成测试需要本机 MySQL 建库权限与独立 Redis，自动创建 sv_test_ 前缀的随机库，业务写入回滚，库结构保留。
@@ -63,9 +72,9 @@ CREATE DATABASE scholarvision_v03a CHARACTER SET utf8mb4;
 
 ```powershell
 Set-Location backend
-$env:SV_DATABASE='scholarvision_v03a'
-$env:SV_STORAGE='../.local/v03a-files'
-$env:SCHOLARVISION_AUTH_PREFIX='sv_v03a'
+$env:SV_DATABASE='scholarvision_v04'
+$env:SV_STORAGE='../.local/v04-files'
+$env:SCHOLARVISION_AUTH_PREFIX='sv_v04'
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -90,4 +99,4 @@ curl.exe -i http://127.0.0.1:5173/api/reports
 
 上述匿名请求预期均为 401 SESSION_INVALID，登录后的列表按创建时间、ID 倒序，仅返回本人摘要。
 
-需求及样本见 [V0.3a 路线图](ScholarVision-Roadmap.md#sv-0-3a) 和 [样本说明](fixtures/v0.1/README.md)。
+需求及样本见 [V0.4 路线图](ScholarVision-Roadmap.md#sv-0-4) 和 [样本说明](fixtures/v0.1/README.md)。

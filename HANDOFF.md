@@ -2,6 +2,20 @@
 
 2026-12-21 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
+## V0.4 · 分片上传
+
+**下次从 [V0.5 Step 1](ScholarVision-Roadmap.md#sv-0-5) 继续。** 在现有版本复现刷新中断，核对浏览器与服务端各自保留的任务和分片。V0.4 Step 1～8 及公共 Step 10 已完成。按用户要求跳过 Step 9 逐题口试，已归档全部 30 道题及答案。第 27 题涉及 Step 7 的重试练习。
+
+[复习卡](docs/learn/v0.4.md) · [面试题与答案](docs/learn/v0.4/interview.md) · [方案比较](docs/learn/v0.4/step5.md) · [启动与验证](docs/learn/v0.4/step6.md) · [源码断点](docs/learn/v0.4/step7.md) · [实验与故障复现](docs/learn/v0.4/step8.md)
+
+分支 main，基线 ddfd734。V5 迁移 a1fac66，后端 73ce1d8，前端 a3020a8，接口测试 c0d0468，设计和实验 450cf00，复习卡与题库 cdeb5aa。当前交接文件随最后一笔文档提交保存。均为本地提交，未推送。已有未跟踪目录 `output/` 不属于本版，保留原状。
+
+本版使用应用层分片和后端流式合并，MinIO 存私有临时对象与完整原件。保留先写入对象再复查分片记录的顺序。启动需要 JDK 21、Node.js、MySQL、Redis、FFmpeg、ffprobe，分片功能还需独立 MinIO 私有桶。Flyway V5 新增 video_uploads、video_upload_parts。旧后端无法直接启动于 V5 库。
+
+迁移测试 4 项、双实例媒体回归 2 项、前端构建和 11 片乱序脚本通过。25 MiB 样本确认 4 片后刷新，重选后重新发送 5 片。未验证完整 2 GiB 上传、24 小时过期及强制终止。原始材料位于 `.local/v04/`，包括 baseline.md、eleven.mp4、sample.mp4 及 s8/ 下的实验脚本、日志和 26214400.mp4。换机如需复现实验可另行携带这些样本、脚本和脱敏记录，勿复制凭据。Step 8 隔离库与 Redis 前缀为 sv04step8，桶为 step8。测试用两个后端、Vite 和 sv04measure 已停止，归档时共享 MySQL 和 Redis 仍在运行。
+
+## V0.3a · 媒体管理基线
+
 **V0.3a 已完成媒体功能、并发迁移复测和 [Step 10 文档归档与交接](ScholarVision-Roadmap.md#sv-step-10)。** Step 9 会话练习涵盖播放鉴权、取消下载和并发控制，尚未按最终题单逐题口试。见[单页复习卡](docs/learn/v0.3a.md)、[20 道题与参考答案](docs/learn/v0.3a/interview.md)、[源码笔记](docs/learn/v0.3a/step7.md)和[验收报告](docs/learn/v0.3a/step8.md)。
 
 | 内容 | 本地提交 |
@@ -17,7 +31,7 @@
 
 ## 给下一台电脑上的 Codex
 
-> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.3a 运行说明](docs/learn/v0.3a/step6.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。媒体实验无需调用模型。不调用付费模型，不向外部上传材料，不自动 push。
+> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.4 运行说明](docs/learn/v0.4/step6.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。媒体实验无需调用模型。不调用付费模型，不向外部上传材料，不自动 push。
 
 ## 通过 GitHub 交接
 
@@ -31,7 +45,7 @@ Set-Location ScholarVision-Agent
 git rev-parse --short HEAD
 ```
 
-**新电脑已有仓库**，先用 `git status -sb` 检查本地改动。在干净的 main 上执行 `git pull --ff-only origin main`。核对两台电脑的提交号，并确认根目录有 HANDOFF.md 和 [面试复习卡](docs/learn/v0.3a.md)。如提交号不同，用 `git log -5 --oneline` 检查差异。
+**新电脑已有仓库**，先用 `git status -sb` 检查本地改动。在干净的 main 上执行 `git pull --ff-only origin main`。核对两台电脑的提交号，并确认根目录有 HANDOFF.md 和 [面试复习卡](docs/learn/v0.4.md)。如提交号不同，用 `git log -5 --oneline` 检查差异。
 
 ## 换机启动清单
 
@@ -91,4 +105,4 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。实验
 ## 后续顺序
 
 1. V0.2a 代码基线为 4c53610。短会话下页面可能先清空，服务端仍接受令牌。回修时对齐有效期基准，区分本地清理与服务端确认失效，用慢登录、短 TTL、退出重放复测。详见[失败样本](docs/learn/v0.2a/step8.md)。本轮仅归档，未修复。
-2. 继续 V0.3a 口试时，从[最终题单](docs/learn/v0.3a/interview.md)第 1 题开始，每次一题。下一张路线卡为 [V0.4 Step 1](ScholarVision-Roadmap.md#sv-0-4)，仅测现有直传，记录请求、对象和临时磁盘占用。
+2. 下一张路线卡为 [V0.5 Step 1](ScholarVision-Roadmap.md#sv-0-5)。复习 V0.4 时可从[第 1 题](docs/learn/v0.4/interview.md)开始。

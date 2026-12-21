@@ -66,3 +66,9 @@
 使用两个版本各两个 JVM、MySQL、Redis、原生 MinIO、FFmpeg 和 Chromium。两个实例均定位至第 40 秒。MP3 与音轨均为 70 秒，接收 16 KiB 后取消，500 ms 后临时文件数均为 0。停掉本轮 MinIO 后删除，旧地址返回 404，恢复后原件与封面仍在，清理表有两条 FAILED。见[实验数据与边界](docs/learn/v0.3a/step8.md)。
 
 迁移保护复测使用三个独立空库和一个 V3 库，六次空库启动均成功，V3 并发升级只执行一次 V4。运行 `node backend/src/test/media.mjs 18581 18582` 两项通过。归档时在 backend 运行 `./mvnw -o package -Dtest=DatabaseMigrationTest`，4 项通过，前端 `npm run build` 通过。未执行完整后端测试集。会话材料见[复习卡](docs/learn/v0.3a.md)与[题目及答案](docs/learn/v0.3a/interview.md)。
+
+## 2026-12-21 · V0.4 分片上传
+
+V5 迁移测试 4 项通过，前端构建通过。双实例媒体回归 2 项通过。真实接口脚本验证 11 片乱序、缺片、并发重复、内容冲突、非法长度及越界、跨用户访问和摘要错误。补齐第 2 号分片后仅新增一条媒体，下载 SHA-256 与输入一致。见[运行命令](docs/learn/v0.4/step6.md)。
+
+本机同一 26,347,126 字节视频三轮直传与分片耗时中位数分别为 335 和 1101 ms，后端临时空间峰值为 52,715,520 和 26,365,952 字节。另用 25 MiB 视频在确认四片时刷新，重选后重新发送五片。未跑完整后端测试集，2 GiB 仅验证初始化。见[实验记录](docs/learn/v0.4/step8.md)和[题目及答案](docs/learn/v0.4/interview.md)。
