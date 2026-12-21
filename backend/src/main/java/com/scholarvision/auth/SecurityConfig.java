@@ -30,8 +30,8 @@ class SecurityConfig {
     SecurityFilterChain security(HttpSecurity http, SessionStore sessions, ObjectMapper json) throws Exception {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of("http://127.0.0.1:5173", "http://localhost:5173"));
-        cors.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-Id", "Range"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-Id", "Range", "X-Chunk-SHA256"));
         cors.setExposedHeaders(List.of("Retry-After"));
 
         RequestMatcher publicEntry = request -> HttpMethod.POST.matches(request.getMethod())

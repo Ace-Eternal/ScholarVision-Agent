@@ -61,7 +61,7 @@ public class MaterialService {
                     video == null ? null : video.hasAudio);
         }
     }
-    public record Page(List<Card> items, boolean hasMore, String nextBefore) {}
+    public record Page(List<Card> items, boolean hasMore, String nextBefore, boolean chunkedVideos) {}
 
     private final VideoMapper videos;
     private final PaperMapper papers;
@@ -121,7 +121,7 @@ public class MaterialService {
         var rows = mapper.selectList(filter.orderByDesc("id").last("LIMIT " + (limit + 1)));
         var items = rows.stream().limit(limit).map(Card::from).toList();
         boolean more = rows.size() > limit;
-        return new Page(items, more, more ? items.getLast().id() : null);
+        return new Page(items, more, more ? items.getLast().id() : null, storage.supportsChunks());
     }
 
     public Material.Video video(long user, long id) {
@@ -147,7 +147,7 @@ public class MaterialService {
                 if (existing != null) return Card.from(existing);
             }
             if (!video) pdf.extract(original.path());
-            Preview preview = video ? preview(work, original) : null;
+            Preview preview = video ? preview(work, original.path()) : null;
             return transactions.execute(status -> {
                 work.enlist();
                 Material saved = register(kind, user, original);
@@ -158,15 +158,33 @@ public class MaterialService {
         }
     }
 
+    Card saveMerged(Work work, long user, String upload, String name, byte[] digest) {
+        Preview preview = preview(work, work.video());
+        Original original = work.publish(name, true, digest);
+        return transactions.execute(status -> {
+            work.enlist();
+            var saved = (Material.Video) register(Kind.VIDEO, user, original);
+            attach(work, original, saved, preview);
+            work.adopt(saved.filePath);
+            if (jdbc.update("""
+                    UPDATE video_uploads SET status='COMPLETED', video_id=?
+                    WHERE upload_id=? AND user_id=? AND status='MERGING'
+                    """, saved.id, upload, user) != 1) {
+                throw new BusinessException(CONFLICT, "UPLOAD_NOT_WRITABLE", "上传任务状态已改变");
+            }
+            return Card.from(saved);
+        });
+    }
+
     private record Preview(AudioExtractor.Info info, String path) {}
 
-    private Preview preview(Work work, Original file) {
-        var info = audio.inspect(file.path());
+    private Preview preview(Work work, java.nio.file.Path file) {
+        var info = audio.inspect(file);
         try {
-            audio.cover(file.path(), work.cover(), info);
+            audio.cover(file, work.cover(), info);
             return new Preview(info, work.saveCover());
         } catch (IOException | BusinessException ex) {
-            org.slf4j.LoggerFactory.getLogger(MaterialService.class).warn("封面生成失败 {}", file.reference(), ex);
+            org.slf4j.LoggerFactory.getLogger(MaterialService.class).warn("封面生成失败 {}", file, ex);
             return new Preview(info, null);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -206,7 +224,7 @@ public class MaterialService {
             return;
         }
         // 文件处理和模型调用均在事务外。资料引用与报告同步提交，提交后才可删除重复副本。
-        Preview preview = preview(work, mp4);
+        Preview preview = preview(work, mp4.path());
         transactions.executeWithoutResult(status -> {
             work.enlist();
             Material v = register(Kind.VIDEO, report.userId, mp4);

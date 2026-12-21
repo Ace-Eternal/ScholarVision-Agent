@@ -68,6 +68,33 @@ public class FileStorageService {
 
     public record Original(String name, String reference, long size, byte[] digest, Path path) {}
 
+    public boolean supportsChunks() {
+        return remote;
+    }
+
+    public void requireMinio() {
+        if (!remote) throw new BusinessException(SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE",
+                "分片上传需要配置 MinIO");
+    }
+
+    public InputStream openPart(String key) {
+        requireMinio();
+        try {
+            return client.getObject(GetObjectArgs.builder().bucket(bucket).object(key).build());
+        } catch (Exception ex) {
+            throw unavailable(key, ex);
+        }
+    }
+
+    public void removePart(String key) {
+        requireMinio();
+        try {
+            client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(key).build());
+        } catch (Exception ex) {
+            throw unavailable(key, ex);
+        }
+    }
+
     private String mediaKey(long user, String ref) {
         String key = ref.startsWith(prefix) ? ref.substring(prefix.length()) : ref;
         if (!key.startsWith("users/" + user + "/") || key.contains("..") || key.contains("\\")
@@ -161,15 +188,47 @@ public class FileStorageService {
             }
         }
 
+        public Path video() {
+            return dir.resolve("video.mp4");
+        }
+
+        public String savePart(String upload, int index) {
+            requireMinio();
+            String key = owner + "uploads/" + upload + "/" + index + "/" + UUID.randomUUID();
+            created.add(prefix + key);
+            try {
+                client.uploadObject(UploadObjectArgs.builder().bucket(bucket).object(key)
+                        .filename(video().toString()).contentType("application/octet-stream").build());
+                return key;
+            } catch (Exception ex) {
+                throw unavailable(key, ex);
+            }
+        }
+
+        public void adoptPart(String key) {
+            adopt(prefix + key);
+        }
+
         public Original write(MultipartFile file, boolean video) {
-            String key = owner + (video ? "videos/" : "papers/") + UUID.randomUUID() + (video ? ".mp4" : ".pdf");
-            String ref = remote ? prefix + key : key;
             Path path = dir.resolve(video ? "video.mp4" : "paper.pdf");
             try {
                 var digest = MessageDigest.getInstance("SHA-256");
                 try (var input = new DigestInputStream(file.getInputStream(), digest)) {
                     Files.copy(input, path);
                 }
+                return publish(file.getOriginalFilename(), video, digest.digest());
+            } catch (IOException ex) {
+                throw localFailure(ex);
+            } catch (NoSuchAlgorithmException ex) {
+                throw new IllegalStateException(ex);
+            }
+        }
+
+        public Original publish(String name, boolean video, byte[] digest) {
+            String key = owner + (video ? "videos/" : "papers/") + UUID.randomUUID() + (video ? ".mp4" : ".pdf");
+            String ref = remote ? prefix + key : key;
+            Path path = dir.resolve(video ? "video.mp4" : "paper.pdf");
+            try {
                 long size = Files.size(path);
                 if (remote) {
                     created.add(ref);
@@ -187,11 +246,9 @@ public class FileStorageService {
                     path = Files.move(path, target);
                     created.add(ref);
                 }
-                return new Original(file.getOriginalFilename(), ref, size, digest.digest(), path);
+                return new Original(name, ref, size, digest, path);
             } catch (IOException ex) {
                 throw localFailure(ex);
-            } catch (NoSuchAlgorithmException ex) {
-                throw new IllegalStateException(ex);
             }
         }
 
