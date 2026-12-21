@@ -31,4 +31,10 @@ public class ReportTimings {
     public Map<String, Double> snapshot() {
         return new LinkedHashMap<>(stages);
     }
+
+    public void merge(ReportTimings branch) {
+        branch.stages.forEach((key, value) -> {
+            if (value != null) stages.put(key, value);
+        });
+    }
 }

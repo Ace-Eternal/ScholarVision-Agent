@@ -205,7 +205,8 @@ class BenchmarkIT {
         for (String key : List.of("serviceMs", "storageMs", "audioExtractMs", "asrMs")) {
             assertThat(row.get(key).isNumber()).as(key).isTrue();
         }
-        for (String key : List.of("pdfExtractMs", "promptBuildMs", "llmMs")) {
+        assertThat(row.get("pdfExtractMs").isNumber()).isTrue();
+        for (String key : List.of("promptBuildMs", "llmMs")) {
             assertThat(row.get(key).isNull()).as(key).isEqualTo(asrFailed);
         }
         assertThat(row.get("dbInsertMs").isNull()).isEqualTo(error != null);

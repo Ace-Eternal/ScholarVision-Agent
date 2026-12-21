@@ -1,21 +1,17 @@
 package com.scholarvision.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.scholarvision.client.AsrClient;
 import com.scholarvision.client.LlmClient;
 import com.scholarvision.client.ModelCalls;
 import com.scholarvision.entity.Report;
 import com.scholarvision.exception.BusinessException;
 import com.scholarvision.mapper.ReportMapper;
-import com.scholarvision.media.AudioExtractor;
-import com.scholarvision.media.PdfTextExtractor;
 import com.scholarvision.service.MaterialService.Kind;
 import com.scholarvision.storage.FileStorageService;
 import com.scholarvision.storage.FileStorageService.Original;
 import com.scholarvision.storage.FileStorageService.Work;
 import com.scholarvision.vo.ReportDetailVO;
 import com.scholarvision.vo.ReportListVO;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -29,23 +25,18 @@ public class ReportService {
     private final ReportMapper mapper;
 
     private final FileStorageService storage;
-    private final AudioExtractor audio;
-    private final PdfTextExtractor pdf;
-
-    private final AsrClient asr;
+    private final MaterialParser parser;
     private final LlmClient llm;
     private final ModelCalls calls;
     private final ReportTimings timings;
     private final MaterialService materials;
 
-    public ReportService(ReportMapper mapper, FileStorageService storage, AudioExtractor audio, PdfTextExtractor pdf,
-                         AsrClient asr, LlmClient llm, ModelCalls calls, ReportTimings timings, MaterialService materials) {
+    public ReportService(ReportMapper mapper, FileStorageService storage, MaterialParser parser,
+                         LlmClient llm, ModelCalls calls, ReportTimings timings, MaterialService materials) {
         this.materials = materials;
         this.mapper = mapper;
         this.storage = storage;
-        this.audio = audio;
-        this.pdf = pdf;
-        this.asr = asr;
+        this.parser = parser;
         this.llm = llm;
         this.calls = calls;
         this.timings = timings;
@@ -104,15 +95,11 @@ public class ReportService {
     }
 
     private ReportDetailVO generate(Report report, Work work, Inputs files, ReportTimings timings, Long taskId) {
-        Path mp4 = files.video.path();
-        Path document = files.paper.path();
-        Path wav = work.wav();
-        double seconds = timings.measure("audioExtractMs", () -> audio.extract(mp4, wav));
-        String transcript = timings.measure("asrMs", () -> asr.transcribe(wav));
-        if (transcript == null || transcript.isBlank()) {
-            throw new BusinessException(BAD_GATEWAY, "ASR_FAILED", "未获得有效转写");
-        }
-        String text = timings.measure("pdfExtractMs", () -> pdf.extract(document));
+        var parsed = parser.parse(files.video.path(), work.wav(), files.paper.path(),
+                ModelCalls.current(calls).counters(), timings);
+        double seconds = parsed.speech().seconds();
+        String transcript = parsed.speech().transcript();
+        String text = parsed.paper();
         if (transcript.length() + text.length() > 20000) {
             throw new BusinessException(UNPROCESSABLE_ENTITY, "MATERIAL_TOO_LONG", "转写和论文合计超过 20000 字符");
         }

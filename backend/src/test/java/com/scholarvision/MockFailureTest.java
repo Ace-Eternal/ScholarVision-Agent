@@ -8,6 +8,8 @@ import com.scholarvision.exception.BusinessException;
 import com.scholarvision.media.AudioExtractor;
 import com.scholarvision.media.PdfTextExtractor;
 import com.scholarvision.service.ReportService;
+import com.scholarvision.service.MaterialParser;
+import org.junit.jupiter.api.AfterEach;
 import com.scholarvision.service.ReportTimings;
 import com.scholarvision.storage.FileStorageService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,14 +22,21 @@ import org.springframework.mock.web.MockMultipartFile;
 import static org.assertj.core.api.Assertions.*;
 
 class MockFailureTest {
+    private MaterialParser parser;
+
+    @AfterEach
+    void close() {
+        parser.close();
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void abortsAndCleansUp(boolean failAsr, @TempDir Path dir) throws Exception {
         var calls = new ModelCalls();
         var timings = new ReportTimings();
-        var service = new ReportService(null, new FileStorageService(dir.toString()),
-                new AudioExtractor(new ObjectMapper()), new PdfTextExtractor(),
-                new MockAsrClient(calls, failAsr, MockScenario.NORMAL, 0),
+        parser = new MaterialParser(new AudioExtractor(new ObjectMapper()), new PdfTextExtractor(),
+                new MockAsrClient(calls, failAsr, MockScenario.NORMAL, 0), 120000, 180000);
+        var service = new ReportService(null, new FileStorageService(dir.toString()), parser,
                 new MockLlmClient(calls, !failAsr, 0, MockScenario.NORMAL), calls, timings, null);
         Path samples = Path.of("../fixtures/v0.1");
         var video = new MockMultipartFile("video", "report.mp4", "video/mp4",
@@ -42,7 +51,7 @@ class MockFailureTest {
         assertThat(stages.get("serviceMs")).isGreaterThanOrEqualTo(stages.get("asrMs"));
         assertThat(stages.get("dbInsertMs")).isNull();
         if (failAsr) {
-            assertThat(stages.get("pdfExtractMs")).isNull();
+            assertThat(stages.get("pdfExtractMs")).isNotNegative();
             assertThat(stages.get("llmMs")).isNull();
         } else {
             assertThat(stages.get("llmMs")).isNotNegative();

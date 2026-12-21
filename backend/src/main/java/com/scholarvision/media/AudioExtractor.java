@@ -115,7 +115,7 @@ public class AudioExtractor {
             }
             return output.toByteArray();
         } finally {
-            if (process.isAlive()) process.destroyForcibly().waitFor();
+            if (process.isAlive()) process.destroyForcibly().onExit().join();
         }
     }
 }

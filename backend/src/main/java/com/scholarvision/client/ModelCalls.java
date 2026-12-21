@@ -1,5 +1,6 @@
 package com.scholarvision.client;
 
+import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.RequestScope;
 
@@ -11,11 +12,22 @@ public class ModelCalls {
     private static final ThreadLocal<ModelCalls> TASK = new ThreadLocal<>();
 
     public static void inTask(Runnable action) {
-        TASK.set(new ModelCalls());
+        new ModelCalls().runWithCounters(action);
+    }
+
+    // 在总控线程解析请求作用域代理，只传递计数器本身。
+    public Consumer<Runnable> counters() {
+        return this::runWithCounters;
+    }
+
+    private void runWithCounters(Runnable action) {
+        var previous = TASK.get();
+        TASK.set(this);
         try {
             action.run();
         } finally {
-            TASK.remove();
+            if (previous == null) TASK.remove();
+            else TASK.set(previous);
         }
     }
 
