@@ -304,7 +304,7 @@ public class VideoUploadService {
                 if (Files.size(work.video()) != merge.upload.size || !Arrays.equals(actual, merge.upload.digest)) {
                     throw new BusinessException(UNPROCESSABLE_ENTITY, "FILE_DIGEST_MISMATCH", "完整视频摘要不一致");
                 }
-                return materials.saveMerged(work, user, id, merge.upload.name, actual);
+                return materials.saveVideo(work, user, id, merge.upload.name, actual);
             } catch (IOException | RuntimeException error) {
                 String state = error instanceof BusinessException failure && failure.status == UNPROCESSABLE_ENTITY
                         ? "FAILED" : "UPLOADING";

@@ -158,7 +158,7 @@ public class MaterialService {
         }
     }
 
-    Card saveMerged(Work work, long user, String upload, String name, byte[] digest) {
+    Card saveVideo(Work work, long user, String upload, String name, byte[] digest) {
         Preview preview = preview(work, work.video());
         Original original = work.publish(name, true, digest);
         return transactions.execute(status -> {
@@ -166,7 +166,7 @@ public class MaterialService {
             var saved = (Material.Video) register(Kind.VIDEO, user, original);
             attach(work, original, saved, preview);
             work.adopt(saved.filePath);
-            if (jdbc.update("""
+            if (upload != null && jdbc.update("""
                     UPDATE video_uploads SET status='COMPLETED', video_id=?
                     WHERE upload_id=? AND user_id=? AND status='MERGING'
                     """, saved.id, upload, user) != 1) {

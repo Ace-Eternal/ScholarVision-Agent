@@ -4,6 +4,7 @@ import com.scholarvision.exception.BusinessException;
 import com.scholarvision.service.MaterialService;
 import com.scholarvision.service.MaterialService.Kind;
 import com.scholarvision.service.ReportService;
+import com.scholarvision.service.VideoImportService;
 import com.scholarvision.vo.ReportDetailVO;
 import java.security.Principal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,10 +21,12 @@ import static org.springframework.http.HttpStatus.*;
 public class MaterialController {
     private final MaterialService materials;
     private final ReportService reports;
+    private final VideoImportService imports;
 
-    public MaterialController(MaterialService materials, ReportService reports) {
+    public MaterialController(MaterialService materials, ReportService reports, VideoImportService imports) {
         this.materials = materials;
         this.reports = reports;
+        this.imports = imports;
     }
 
     private Kind kind(String type) {
@@ -46,6 +49,14 @@ public class MaterialController {
             throw new BusinessException(BAD_REQUEST, "FILE_MISSING", "一次只能上传一份资料");
         }
         return materials.upload(kind(type), files.getFirst(), Long.parseLong(principal.getName()));
+    }
+
+    public record VideoLink(String url) {}
+
+    @PostMapping(value = "/api/videos/import", consumes = "application/json")
+    @ResponseStatus(CREATED)
+    public MaterialService.Card importVideo(@RequestBody VideoLink link, Principal principal) {
+        return imports.importVideo(Long.parseLong(principal.getName()), link.url());
     }
 
     public record Analysis(String videoId, String paperId, String question) {}
