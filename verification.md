@@ -60,3 +60,9 @@
 2026-12-20T23:41:28 Codex V0.3-8 · .local/v038-2338 下 node run.cjs old local shared，node observe.cjs，node verify.cjs，node summary.cjs old local shared。old/local/shared PASS（含预期失败），同名双文件摘要及旧路径复核通过。停 A 后复用 500/500/201，回滚新增文件 3/0/0。实际为同机 S3 替身，原生 MinIO 未测。原始日志和命令见 docs/learn/v0.3/step8.md。
 
 2026-12-20T23:49:07 Codex V0.3-10 直接归档，15 道题编号连续，83 处本地链接路径均存在，git diff --check 通过，node verify.cjs 三组离线复核通过。仅文档，无业务改动。
+
+## 2026-12-21 · V0.3a 媒体与并发迁移
+
+使用两个版本各两个 JVM、MySQL、Redis、原生 MinIO、FFmpeg 和 Chromium。两个实例均定位至第 40 秒。MP3 与音轨均为 70 秒，接收 16 KiB 后取消，500 ms 后临时文件数均为 0。停掉本轮 MinIO 后删除，旧地址返回 404，恢复后原件与封面仍在，清理表有两条 FAILED。见[实验数据与边界](docs/learn/v0.3a/step8.md)。
+
+迁移保护复测使用三个独立空库和一个 V3 库，六次空库启动均成功，V3 并发升级只执行一次 V4。运行 `node backend/src/test/media.mjs 18581 18582` 两项通过。归档时在 backend 运行 `./mvnw -o package -Dtest=DatabaseMigrationTest`，4 项通过，前端 `npm run build` 通过。未执行完整后端测试集。会话材料见[复习卡](docs/learn/v0.3a.md)与[题目及答案](docs/learn/v0.3a/interview.md)。

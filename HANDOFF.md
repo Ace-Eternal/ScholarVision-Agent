@@ -1,12 +1,22 @@
 # ScholarVision 换机交接与学习进度
 
-2026-12-20 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
+2026-12-21 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
-**V0.3 已直接归档，未逐题口试。** 实现 f548c9a、测试 5e961c4、实验 932fc18。见[复习卡](docs/learn/v0.3.md)、[15 道题与参考答案](docs/learn/v0.3/interview.md)、[验证范围](docs/learn/v0.3/step8.md)。共享组使用本机 S3 兼容替身，原生 MinIO 未验。旧开发库未升级。
+**V0.3a 已完成媒体功能和并发迁移复测，Step 9 材料已归档。** 会话练习涵盖播放鉴权、取消下载和并发控制，尚未按最终题单逐题口试。见[单页复习卡](docs/learn/v0.3a.md)、[20 道题与参考答案](docs/learn/v0.3a/interview.md)、[源码笔记](docs/learn/v0.3a/step7.md)和[验收报告](docs/learn/v0.3a/step8.md)。
+
+| 内容 | 本地提交 |
+| --- | --- |
+| macOS 样本音轨摘要、V4 与并发迁移保护 | 9d30ede、982736e |
+| 媒体后端、资料卡、双实例回归 | ac392fa、05f260f、174a769 |
+| 设计与实验、复习与面试 | 48f6f1e、a5b2d68 |
+
+本次使用同机两个 JVM、原生 MinIO、MySQL 和 Redis。两个实例同时启动时，各自先获取同一个按库区分的 MySQL 命名锁。V4 升级在隔离库验证，旧后端不能直接使用 V4 库。存储离线时清理失败记录可查，尚未实现自动重试。单机与分布式信号量、租约续期、主动取消 FFmpeg 均属于设计讨论。
+
+本机原始证据位于 `.local/s8-1222/`、`.local/migration-verify/`，含测试数据和凭据，勿提交。Step 8 和迁移复测的专用服务已停止。换机使用新库和新桶，保留故障样本。V0.3a 未重新验证模型分析和历史报告复用。
 
 ## 给下一台电脑上的 Codex
 
-> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.2b 迁移与运行](docs/learn/v0.2b/run.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。使用本地 MOCK，不调用付费模型，不向外部上传材料，不自动 push。无需恢复旧面试。
+> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.3a 运行说明](docs/learn/v0.3a/step6.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。媒体实验无需调用模型。不调用付费模型，不向外部上传材料，不自动 push。
 
 ## 通过 GitHub 交接
 
@@ -20,7 +30,7 @@ Set-Location ScholarVision-Agent
 git rev-parse --short HEAD
 ```
 
-**新电脑已有仓库**，先用 `git status -sb` 检查本地改动。在干净的 main 上执行 `git pull --ff-only origin main`。核对两台电脑的提交号，并确认根目录有 HANDOFF.md 和 [面试复习卡](docs/learn/v0.2b.md)。如提交号不同，用 `git log -5 --oneline` 检查差异。
+**新电脑已有仓库**，先用 `git status -sb` 检查本地改动。在干净的 main 上执行 `git pull --ff-only origin main`。核对两台电脑的提交号，并确认根目录有 HANDOFF.md 和 [面试复习卡](docs/learn/v0.3a.md)。如提交号不同，用 `git log -5 --oneline` 检查差异。
 
 ## 换机启动清单
 
@@ -32,9 +42,13 @@ git rev-parse --short HEAD
 
 ### 代码、样本与历史数据的区别
 
-Git 包含源码、样本、初始化 SQL、测试和已提交的文档。Step 8 时开发库有 3 条报告，依次用原版、换版、原版论文和同一问题可重建相同输入，新 ID、时间和路径可能不同。实验库、.local 下的原始记录和本机凭据不随 Git 迁移。需要保留原始实验时单独备份对应运行目录。
+Git 包含源码、样本、初始化 SQL、测试和已提交的文档。实验库、MinIO 对象、.local 下的原始记录和本机凭据不随 Git 迁移。使用 MinIO 时还需保留相同桶名和对象键，确保数据库中的引用能解析到原件和封面。
 
 换机保留历史时，先确认当前 SV_DATABASE 与 SV_STORAGE 的实际值。停止写入，用 mysqldump 导出该库，另行携带匹配的完整存储目录。只恢复到全新空库，再把 SV_STORAGE 指向复制的根目录。已经有 Flyway 历史的库不用设置 SV_BASELINE_V1。备份与账号凭证不提交。
+
+## V0.3 · 原件共享基线
+
+实现 f548c9a、测试 5e961c4、实验 932fc18。见[复习卡](docs/learn/v0.3.md)、[15 道题与参考答案](docs/learn/v0.3/interview.md)、[验证范围](docs/learn/v0.3/step8.md)。当时共享组使用本机 S3 兼容服务，V0.3a 使用原生 MinIO 重新测量了媒体操作。
 
 ## V0.2b · 资料库基线
 
@@ -76,4 +90,4 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。Step 8
 ## 后续顺序
 
 1. V0.2a 代码基线为 4c53610。短会话下页面可能先清空，服务端仍接受令牌。回修时对齐有效期基准，区分本地清理与服务端确认失效，用慢登录、短 TTL、退出重放复测。详见[失败样本](docs/learn/v0.2a/step8.md)。本轮仅归档，未修复。
-2. 下一步是 [V0.3a Step 1](ScholarVision-Roadmap.md#sv-0-3a)。先看 [V0.3 运行与回退说明](docs/learn/v0.3/step6.md)，不要复用故障注入库。
+2. 继续 V0.3a 口试时，从[最终题单](docs/learn/v0.3a/interview.md)第 1 题开始，每次一题。下一张路线卡为 [V0.4 Step 1](ScholarVision-Roadmap.md#sv-0-4)，仅测现有直传，记录请求、对象和临时磁盘占用。
