@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scholarvision.exception.BusinessException;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 import javax.sound.sampled.AudioSystem;
@@ -19,12 +20,14 @@ public class AudioExtractor {
         this.json = json;
     }
 
-    public void inspect(Path video) {
+    public record Info(long durationMs, boolean hasAudio) {}
+
+    public Info inspect(Path video) {
         try {
             JsonNode info = json.readTree(run(10, "ffprobe", "-v", "error", "-show_entries",
                     "format=format_name,duration:format_tags=major_brand:stream=codec_type:stream_disposition=attached_pic",
                     "-of", "json", video.toString()));
-            validate(info);
+            return validate(info);
         } catch (IOException ex) {
             throw new BusinessException(INTERNAL_SERVER_ERROR, "AUDIO_EXTRACT_FAILED", "请检查 ffprobe");
         } catch (InterruptedException ex) {
@@ -34,7 +37,7 @@ public class AudioExtractor {
     }
 
     public double extract(Path video, Path audio) {
-        inspect(video);
+        if (!inspect(video).hasAudio()) throw noAudio();
         try {
             run(30, "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", video.toString(),
                     "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", audio.toString());
@@ -49,7 +52,21 @@ public class AudioExtractor {
         }
     }
 
-    private void validate(JsonNode info) {
+    public void cover(Path video, Path output, Info info) throws IOException, InterruptedException {
+        double time = info.durationMs() <= 1000 ? info.durationMs() / 2000.0 : 1;
+        run(10, "ffmpeg", "-nostdin", "-v", "error", "-ss", Double.toString(time), "-i", video.toString(),
+                "-map", "0:V:0", "-frames:v", "1", "-vf", "scale=min(640\\,iw):-2", output.toString());
+        if (Files.size(output) == 0) throw invalidVideo();
+    }
+
+    public void export(Path video, Path output) throws IOException, InterruptedException {
+        if (!inspect(video).hasAudio()) throw noAudio();
+        run(60, "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", video.toString(),
+                "-map", "0:a:0", "-vn", "-c:a", "libmp3lame", "-b:a", "128k", output.toString());
+        if (Files.size(output) == 0) throw noAudio();
+    }
+
+    private Info validate(JsonNode info) {
         var format = info.path("format");
         boolean video = false;
         boolean audio = false;
@@ -65,7 +82,7 @@ public class AudioExtractor {
             throw invalidVideo();
         }
         if (duration > 300) throw new BusinessException(UNPROCESSABLE_ENTITY, "VIDEO_TOO_LONG", "视频不能超过 5 分钟");
-        if (!audio) throw noAudio();
+        return new Info(Math.round(duration * 1000), audio);
     }
 
     private BusinessException noAudio() {
@@ -94,7 +111,7 @@ public class AudioExtractor {
             reader.join();
             if (process.exitValue() != 0) {
                 if (command[0].equals("ffprobe")) throw invalidVideo();
-                throw new BusinessException(INTERNAL_SERVER_ERROR, "AUDIO_EXTRACT_FAILED", "无法解码音轨");
+                throw new BusinessException(UNPROCESSABLE_ENTITY, "MEDIA_DECODE_FAILED", "无法解码媒体文件");
             }
             return output.toByteArray();
         } finally {

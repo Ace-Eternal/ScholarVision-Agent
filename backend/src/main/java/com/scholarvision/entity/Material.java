@@ -16,7 +16,11 @@ public abstract class Material {
     public LocalDateTime createdAt;
 
     @TableName("videos")
-    public static class Video extends Material {}
+    public static class Video extends Material {
+        public String coverPath;
+        public Long durationMs;
+        public Boolean hasAudio;
+    }
 
     @TableName("papers")
     public static class Paper extends Material {}

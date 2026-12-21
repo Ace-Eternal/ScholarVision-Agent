@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import static org.springframework.http.HttpStatus.*;
 
 @Service
-class SessionStore {
+public class SessionStore {
     // 首次失败设置固定窗口，后续失败不延长有效期。
     private static final DefaultRedisScript<Long> FAILURE = new DefaultRedisScript<>("""
             local count = redis.call('INCR', KEYS[1])
@@ -61,10 +61,31 @@ class SessionStore {
         @Override public String toString() { return "登录结果（凭证已隐藏）"; }
     }
 
-    Login issue(UserController.User user) {
+    private String randomToken() {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    public String ticket(String token, String path) {
+        String ticket = randomToken();
+        boolean created = execute(() -> redis.opsForValue().setIfAbsent(
+                key(ticket) + path, key(token), Duration.ofMinutes(10)));
+        if (!created) throw unavailable();
+        return ticket;
+    }
+
+    String mediaOwner(String ticket, String path) {
+        if (ticket == null || !ticket.matches("[A-Za-z0-9_-]{43}")) throw invalid();
+        String session = execute(() -> redis.opsForValue().get(key(ticket) + path));
+        if (session == null) throw invalid();
+        String id = execute(() -> redis.opsForValue().get(session));
+        if (id == null) throw invalid();
+        return id;
+    }
+
+    Login issue(UserController.User user) {
+        String token = randomToken();
         execute(() -> redis.delete(failures(user.username())));
         boolean created = execute(() -> redis.opsForValue().setIfAbsent(
                 key(token), Long.toString(user.id()), Duration.ofSeconds(sessionSeconds)));

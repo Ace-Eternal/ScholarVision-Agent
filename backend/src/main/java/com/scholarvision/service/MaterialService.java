@@ -13,6 +13,7 @@ import com.scholarvision.media.PdfTextExtractor;
 import com.scholarvision.storage.FileStorageService;
 import com.scholarvision.storage.FileStorageService.Original;
 import com.scholarvision.storage.FileStorageService.Work;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -51,9 +52,13 @@ public class MaterialService {
         }
     }
 
-    public record Card(String id, String fileName, long sizeBytes, LocalDateTime createdAt) {
+    public record Card(String id, String fileName, long sizeBytes, LocalDateTime createdAt,
+                       boolean hasCover, Long durationMs, Boolean hasAudio) {
         static Card from(Material item) {
-            return new Card(item.id.toString(), item.fileName, item.sizeBytes, item.createdAt);
+            var video = item instanceof Material.Video v ? v : null;
+            return new Card(item.id.toString(), item.fileName, item.sizeBytes, item.createdAt,
+                    video != null && video.coverPath != null, video == null ? null : video.durationMs,
+                    video == null ? null : video.hasAudio);
         }
     }
     public record Page(List<Card> items, boolean hasMore, String nextBefore) {}
@@ -103,7 +108,10 @@ public class MaterialService {
     }
 
     private <T extends Material> Page query(BaseMapper<T> mapper, long user, int limit, Long cursor, String keyword) {
-        var filter = new QueryWrapper<T>().select("id", "file_name", "size_bytes", "created_at")
+        var filter = new QueryWrapper<T>().select(mapper == videos
+                        ? "id,file_name,size_bytes,created_at,cover_path,duration_ms,has_audio"
+                        : "id,file_name,size_bytes,created_at")
+                .isNull(mapper == videos, "deleted_at")
                 .eq("user_id", user).lt(cursor != null, "id", cursor);
         if (!keyword.isEmpty()) {
             String literal = keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
@@ -116,9 +124,13 @@ public class MaterialService {
         return new Page(items, more, more ? items.getLast().id() : null);
     }
 
+    public Material.Video video(long user, long id) {
+        return (Material.Video) owned(Kind.VIDEO, user, id);
+    }
+
     Material owned(Kind kind, long user, long id) {
         Material item = kind == Kind.VIDEO
-                ? videos.selectOne(new QueryWrapper<Material.Video>().eq("user_id", user).eq("id", id))
+                ? videos.selectOne(new QueryWrapper<Material.Video>().eq("user_id", user).eq("id", id).isNull("deleted_at"))
                 : papers.selectOne(new QueryWrapper<Material.Paper>().eq("user_id", user).eq("id", id));
         if (item == null) throw new BusinessException(NOT_FOUND, "MATERIAL_NOT_FOUND", "未找到指定资料");
         return item;
@@ -129,15 +141,47 @@ public class MaterialService {
         boolean video = kind == Kind.VIDEO;
         try (Work work = storage.begin(user)) {
             Original original = work.write(file, video);
-            if (video) audio.inspect(original.path());
-            else pdf.extract(original.path());
+            if (video) {
+                var existing = videos.selectOne(new QueryWrapper<Material.Video>().eq("user_id", user)
+                        .eq("active_digest", original.digest()));
+                if (existing != null) return Card.from(existing);
+            }
+            if (!video) pdf.extract(original.path());
+            Preview preview = video ? preview(work, original) : null;
             return transactions.execute(status -> {
                 work.enlist();
                 Material saved = register(kind, user, original);
+                if (video) attach(work, original, (Material.Video) saved, preview);
                 work.adopt(saved.filePath);
                 return Card.from(saved);
             });
         }
+    }
+
+    private record Preview(AudioExtractor.Info info, String path) {}
+
+    private Preview preview(Work work, Original file) {
+        var info = audio.inspect(file.path());
+        try {
+            audio.cover(file.path(), work.cover(), info);
+            return new Preview(info, work.saveCover());
+        } catch (IOException | BusinessException ex) {
+            org.slf4j.LoggerFactory.getLogger(MaterialService.class).warn("封面生成失败 {}", file.reference(), ex);
+            return new Preview(info, null);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(SERVICE_UNAVAILABLE, "MEDIA_INTERRUPTED", "封面处理已中断");
+        }
+    }
+
+    private void attach(Work work, Original original, Material.Video saved, Preview preview) {
+        if (!original.reference().equals(saved.filePath)) return;
+        saved.coverPath = preview.path();
+        saved.durationMs = preview.info().durationMs();
+        saved.hasAudio = preview.info().hasAudio();
+        jdbc.update("UPDATE videos SET cover_path=?, duration_ms=?, has_audio=? WHERE id=?",
+                saved.coverPath, saved.durationMs, saved.hasAudio, saved.id);
+        if (saved.coverPath != null) work.adopt(saved.coverPath);
     }
 
     private Material register(Kind kind, long user, Original original) {
@@ -149,18 +193,24 @@ public class MaterialService {
     }
 
     private <T extends Material> T byDigest(BaseMapper<T> mapper, long user, byte[] digest) {
-        return mapper.selectOne(new QueryWrapper<T>().eq("user_id", user).eq("sha256", digest).last("FOR UPDATE"));
+        return mapper.selectOne(new QueryWrapper<T>().eq("user_id", user)
+                .eq(mapper == videos ? "active_digest" : "sha256", digest).last("FOR UPDATE"));
     }
 
     void saveReport(Report report, Work work, Original mp4, Original pdfFile) {
         if (report.videoId != null) {
-            insert(report);
+            transactions.executeWithoutResult(status -> {
+                lockVideo(report.userId, report.videoId);
+                insert(report);
+            });
             return;
         }
         // 文件处理和模型调用均在事务外。资料引用与报告同步提交，提交后才可删除重复副本。
+        Preview preview = preview(work, mp4);
         transactions.executeWithoutResult(status -> {
             work.enlist();
             Material v = register(Kind.VIDEO, report.userId, mp4);
+            attach(work, mp4, (Material.Video) v, preview);
             Material p = register(Kind.PAPER, report.userId, pdfFile);
             report.videoId = v.id;
             report.videoPath = v.filePath;
@@ -170,6 +220,46 @@ public class MaterialService {
             work.adopt(v.filePath);
             work.adopt(p.filePath);
         });
+    }
+
+    private Material.Video lockVideo(long user, long id) {
+        var video = videos.selectOne(new QueryWrapper<Material.Video>().eq("user_id", user)
+                .eq("id", id).isNull("deleted_at").last("FOR UPDATE"));
+        if (video == null) throw new BusinessException(NOT_FOUND, "MATERIAL_NOT_FOUND", "未找到指定资料");
+        return video;
+    }
+
+    public boolean deleteVideo(long user, long id) {
+        var paths = transactions.execute(status -> {
+            // 同一用户的删除按顺序检查共享对象，上传始终分配新对象键。
+            jdbc.queryForObject("SELECT id FROM users WHERE id=? FOR UPDATE", Long.class, user);
+            var video = lockVideo(user, id);
+            jdbc.update("UPDATE videos SET deleted_at=NOW() WHERE id=?", id);
+            var pending = new java.util.ArrayList<String>();
+            for (String path : new String[]{video.filePath, video.coverPath}) {
+                if (path == null || pending.contains(path)) continue;
+                if (jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM videos WHERE user_id=? AND deleted_at IS NULL
+                        AND (file_path=? OR cover_path=?)
+                        """, Long.class, user, path, path) > 0) continue;
+                jdbc.update("INSERT INTO storage_cleanup(user_id,video_id,object_path) VALUES (?,?,?)", user, id, path);
+                pending.add(path);
+            }
+            return pending;
+        });
+        boolean complete = true;
+        for (String path : paths) {
+            String error = null;
+            try {
+                storage.remove(user, path);
+            } catch (BusinessException | IOException ex) {
+                error = ex instanceof BusinessException failure ? failure.code : "LOCAL_DELETE_FAILED";
+                complete = false;
+            }
+            jdbc.update("UPDATE storage_cleanup SET status=?,error_message=? WHERE video_id=? AND object_path=?",
+                    error == null ? "DONE" : "FAILED", error, id, path);
+        }
+        return complete;
     }
 
     private void insert(Report report) {

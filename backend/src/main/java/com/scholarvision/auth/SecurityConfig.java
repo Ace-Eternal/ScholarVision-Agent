@@ -30,14 +30,14 @@ class SecurityConfig {
     SecurityFilterChain security(HttpSecurity http, SessionStore sessions, ObjectMapper json) throws Exception {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of("http://127.0.0.1:5173", "http://localhost:5173"));
-        cors.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-Id"));
+        cors.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-Id", "Range"));
         cors.setExposedHeaders(List.of("Retry-After"));
 
         RequestMatcher publicEntry = request -> HttpMethod.POST.matches(request.getMethod())
                 && List.of("/api/user/register", "/api/user/login").contains(request.getRequestURI());
 
-        // 只接受显式 Bearer 凭证，不启用浏览器自动携带的 Cookie 会话。
+        // 媒体凭证只适用于签发时指定的 GET 路径。
         return http
                 .csrf(csrf -> csrf.disable())
                 .cors(config -> config.configurationSource(request -> cors))
@@ -57,10 +57,15 @@ class SecurityConfig {
                         String id;
                         try {
                             String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-                            if (header == null || !header.matches("(?i:Bearer) [A-Za-z0-9_-]{43}")) {
+                            String path = request.getRequestURI();
+                            if (header == null && HttpMethod.GET.matches(request.getMethod())
+                                    && path.matches("/api/videos/[1-9][0-9]*/(stream|audio)")) {
+                                id = sessions.mediaOwner(request.getParameter("ticket"), path);
+                            } else if (header != null && header.matches("(?i:Bearer) [A-Za-z0-9_-]{43}")) {
+                                id = sessions.owner(header.substring(7));
+                            } else {
                                 throw SessionStore.invalid();
                             }
-                            id = sessions.owner(header.substring(7));
                         } catch (BusinessException ex) {
                             response.setStatus(ex.status.value());
                             response.setContentType("application/json;charset=UTF-8");

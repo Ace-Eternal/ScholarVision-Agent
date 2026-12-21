@@ -7,6 +7,7 @@ import io.minio.RemoveObjectArgs;
 import io.minio.UploadObjectArgs;
 import io.minio.errors.ErrorResponseException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.DigestInputStream;
@@ -67,6 +68,47 @@ public class FileStorageService {
 
     public record Original(String name, String reference, long size, byte[] digest, Path path) {}
 
+    private String mediaKey(long user, String ref) {
+        String key = ref.startsWith(prefix) ? ref.substring(prefix.length()) : ref;
+        if (!key.startsWith("users/" + user + "/") || key.contains("..") || key.contains("\\")
+                || !(key.endsWith(".mp4") || key.endsWith(".jpg"))) throw missing();
+        if (ref.startsWith(prefix) && client == null) throw unavailable(key, null);
+        return key;
+    }
+
+    public InputStream open(long user, String ref, long offset, Long length) throws IOException {
+        String key = mediaKey(user, ref);
+        if (!ref.startsWith(prefix)) {
+            var channel = Files.newByteChannel(root.resolve(key));
+            try {
+                return java.nio.channels.Channels.newInputStream(channel.position(offset));
+            } catch (IOException ex) {
+                channel.close();
+                throw ex;
+            }
+        }
+        var request = GetObjectArgs.builder().bucket(bucket).object(key);
+        if (length != null) request.offset(offset).length(length);
+        try {
+            return client.getObject(request.build());
+        } catch (Exception ex) {
+            throw unavailable(key, ex);
+        }
+    }
+
+    public void remove(long user, String ref) throws IOException {
+        String key = mediaKey(user, ref);
+        if (!ref.startsWith(prefix)) {
+            Files.deleteIfExists(root.resolve(key));
+            return;
+        }
+        try {
+            client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(key).build());
+        } catch (Exception ex) {
+            throw unavailable(key, ex);
+        }
+    }
+
     public Work begin(long user) {
         try {
             Path temp = Files.createDirectories(root.resolve("tmp"));
@@ -91,6 +133,32 @@ public class FileStorageService {
 
         public Path wav() {
             return dir.resolve("audio.wav");
+        }
+
+        public Path mp3() {
+            return dir.resolve("audio.mp3");
+        }
+
+        public Path cover() {
+            return dir.resolve("cover.jpg");
+        }
+
+        public String saveCover() throws IOException {
+            String key = owner + "covers/" + UUID.randomUUID() + ".jpg";
+            if (!remote) {
+                Files.createDirectories(root.resolve(key).getParent());
+                Files.move(cover(), root.resolve(key));
+                created.add(key);
+                return key;
+            }
+            created.add(prefix + key);
+            try {
+                client.uploadObject(UploadObjectArgs.builder().bucket(bucket).object(key)
+                        .contentType("image/jpeg").filename(cover().toString()).build());
+                return prefix + key;
+            } catch (Exception ex) {
+                throw unavailable(key, ex);
+            }
         }
 
         public Original write(MultipartFile file, boolean video) {
