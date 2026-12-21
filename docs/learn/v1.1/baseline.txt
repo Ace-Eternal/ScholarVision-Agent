@@ -1,0 +1,12 @@
+BASE run-1-0 id=1 submit=0 accepted=25
+BASE {question=run-1-0, id=1, report_id=1, done=6112} analysis-1 asr=74-3081 pdf=3082-5083 llm=5087-6096
+BASE n=1 asr=1 pdf=1 llm=1
+BASE run-4-2 id=2 submit=0 accepted=18
+BASE run-4-3 id=4 submit=0 accepted=19
+BASE run-4-1 id=5 submit=0 accepted=19
+BASE run-4-0 id=3 submit=0 accepted=19
+BASE {question=run-4-2, id=2, report_id=3, done=6067} analysis-2 asr=54-3055 pdf=3055-5056 llm=5056-6057
+BASE {question=run-4-0, id=3, report_id=2, done=6057} analysis-1 asr=41-3048 pdf=3048-5049 llm=5049-6050
+BASE {question=run-4-3, id=4, report_id=5, done=12129} analysis-2 asr=6109-9110 pdf=9111-11111 llm=11112-12113
+BASE {question=run-4-1, id=5, report_id=4, done=12110} analysis-1 asr=6096-9102 pdf=9103-11103 llm=11103-12104
+BASE n=4 asr=4 pdf=4 llm=4

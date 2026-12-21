@@ -1,0 +1,44 @@
+BASE run-1-1-0 id=1 submit=0 accepted=55
+BASE {question=run-1-1-0, id=1, report_id=1, done=4163} asr=Span[begin=110, end=3114, worker=parse-1] pdf=Span[begin=108, end=2124, worker=parse-2] llm=Span[begin=3124, end=4126, worker=analysis-1] overlap=2014
+BASE n=1 asr=1 pdf=1 llm=1
+BASE run-1-1- done=4163 rejected=0 peak=3
+BASE run-1-2-0 id=2 submit=0 accepted=18
+BASE {question=run-1-2-0, id=2, report_id=2, done=4071} asr=Span[begin=53, end=3058, worker=parse-3] pdf=Span[begin=53, end=2062, worker=parse-4] llm=Span[begin=3058, end=4065, worker=analysis-2] overlap=2009
+BASE n=1 asr=1 pdf=1 llm=1
+BASE run-1-2- done=4071 rejected=0 peak=3
+BASE run-1-3-0 id=3 submit=0 accepted=14
+BASE {question=run-1-3-0, id=3, report_id=3, done=4086} asr=Span[begin=66, end=3075, worker=parse-2] pdf=Span[begin=66, end=2073, worker=parse-1] llm=Span[begin=3076, end=4079, worker=analysis-1] overlap=2007
+BASE n=1 asr=1 pdf=1 llm=1
+BASE run-1-3- done=4086 rejected=0 peak=3
+BASE n=1 median=4086 rate=14.68/min
+BASE run-4-1-2 id=4 submit=0 accepted=14
+BASE run-4-1-3 id=7 submit=0 accepted=16
+BASE run-4-1-0 id=5 submit=0 accepted=16
+BASE run-4-1-1 id=6 submit=0 accepted=16
+BASE {question=run-4-1-2, id=4, report_id=4, done=4056} asr=Span[begin=39, end=3050, worker=parse-4] pdf=Span[begin=39, end=2054, worker=parse-3] llm=Span[begin=3050, end=4051, worker=analysis-2] overlap=2015
+BASE {question=run-4-1-0, id=5, report_id=6, done=8094} asr=Span[begin=4088, end=7088, worker=parse-3] pdf=Span[begin=4088, end=6088, worker=parse-2] llm=Span[begin=7089, end=8089, worker=analysis-2] overlap=2000
+BASE {question=run-4-1-1, id=6, report_id=7, done=8105} asr=Span[begin=4099, end=7099, worker=parse-4] pdf=Span[begin=4099, end=6100, worker=parse-1] llm=Span[begin=7100, end=8101, worker=analysis-1] overlap=2001
+BASE {question=run-4-1-3, id=7, report_id=5, done=4069} asr=Span[begin=61, end=3062, worker=parse-1] pdf=Span[begin=61, end=2062, worker=parse-2] llm=Span[begin=3062, end=4063, worker=analysis-1] overlap=2001
+BASE n=4 asr=4 pdf=4 llm=4
+BASE run-4-1- done=8105 rejected=0 peak=6
+BASE run-4-2-1 id=8 submit=0 accepted=13
+BASE run-4-2-0 id=9 submit=0 accepted=15
+BASE run-4-2-3 id=11 submit=0 accepted=15
+BASE run-4-2-2 id=10 submit=0 accepted=15
+BASE {question=run-4-2-1, id=8, report_id=8, done=4039} asr=Span[begin=31, end=3033, worker=parse-2] pdf=Span[begin=31, end=2045, worker=parse-1] llm=Span[begin=3033, end=4033, worker=analysis-2] overlap=2014
+BASE {question=run-4-2-0, id=9, report_id=9, done=4048} asr=Span[begin=36, end=3037, worker=parse-3] pdf=Span[begin=36, end=2036, worker=parse-4] llm=Span[begin=3037, end=4038, worker=analysis-1] overlap=2000
+BASE {question=run-4-2-2, id=10, report_id=11, done=8087} asr=Span[begin=4079, end=7081, worker=parse-2] pdf=Span[begin=4079, end=6080, worker=parse-3] llm=Span[begin=7081, end=8081, worker=analysis-1] overlap=2001
+BASE {question=run-4-2-3, id=11, report_id=10, done=8078} asr=Span[begin=4067, end=7067, worker=parse-4] pdf=Span[begin=4067, end=6067, worker=parse-1] llm=Span[begin=7068, end=8070, worker=analysis-2] overlap=2000
+BASE n=4 asr=4 pdf=4 llm=4
+BASE run-4-2- done=8087 rejected=0 peak=6
+BASE run-4-3-2 id=14 submit=0 accepted=16
+BASE run-4-3-1 id=13 submit=0 accepted=16
+BASE run-4-3-0 id=15 submit=0 accepted=19
+BASE run-4-3-3 id=12 submit=0 accepted=19
+BASE {question=run-4-3-3, id=12, report_id=15, done=8125} asr=Span[begin=4094, end=7104, worker=parse-4] pdf=Span[begin=4094, end=6103, worker=parse-1] llm=Span[begin=7105, end=8118, worker=analysis-2] overlap=2009
+BASE {question=run-4-3-1, id=13, report_id=12, done=4053} asr=Span[begin=43, end=3045, worker=parse-4] pdf=Span[begin=43, end=2057, worker=parse-2] llm=Span[begin=3046, end=4048, worker=analysis-1] overlap=2014
+BASE {question=run-4-3-2, id=14, report_id=13, done=4062} asr=Span[begin=43, end=3045, worker=parse-1] pdf=Span[begin=43, end=2057, worker=parse-3] llm=Span[begin=3045, end=4048, worker=analysis-2] overlap=2014
+BASE {question=run-4-3-0, id=15, report_id=14, done=8094} asr=Span[begin=4083, end=7084, worker=parse-2] pdf=Span[begin=4082, end=6084, worker=parse-3] llm=Span[begin=7084, end=8087, worker=analysis-1] overlap=2001
+BASE n=4 asr=4 pdf=4 llm=4
+BASE run-4-3- done=8125 rejected=0 peak=6
+BASE n=4 median=8105 rate=29.61/min

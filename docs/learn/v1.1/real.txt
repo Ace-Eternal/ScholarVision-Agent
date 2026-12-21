@@ -1,0 +1,15 @@
+2026-12-21 Codex · V1.1 Step 8，真实媒体小样本单次，模型均使用现有本地 mock。
+从项目根目录复制 backend/src、backend/pom.xml、fixtures/v0.1/report.mp4 和 fixtures/v0.1/paper-v1.pdf 到 .local/v11real 的同名相对路径。
+Copy-Item docs/learn/v1.1/RealSampleTest.java .local/v11real/backend/src/test/java/com/scholarvision/
+Set-Location .local/v11real/backend
+mvn -o "-Dtest=RealSampleTest" "-Dspring.config.additional-location=file:../../application.properties,file:../../minio10/gate.properties" "-Dscholarvision.backend=minio" "-Dscholarvision.storage=../work" test
+
+REAL pdf parse-2 start=51.759 end=107.652 elapsed=55.894 ms
+REAL ffprobe+ffmpeg parse-1 start=51.758 end=215.057 elapsed=163.298 ms
+REAL mockAsr parse-1 start=216.627 end=219.804 elapsed=3.177 ms
+REAL mockLlm analysis-1 start=221.974 end=222.398 elapsed=0.424 ms
+REAL id=1 report=1 SUCCEEDED accepted=23.805 done=239 ms audio=1 pdf=1 asr=1 llm=1
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+取音与 PDF 解析重叠约 55.9 ms。各阶段为 nanoTime 相对提交起点，done 为 MySQL finished_at 减提交前数据库时间，含取时往返。排除资料上传。非生产容量或真实模型基准。
