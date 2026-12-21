@@ -2,9 +2,21 @@
 
 2026-12-21 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
 
-## V0.5 · 断点续传
+## V0.5a · 授权链接同步导入视频
 
-**下次从 [V0.5a Step 1](ScholarVision-Roadmap.md#sv-0-5a) 继续。** 先追踪本地文件从选择到入库的路径，区分依赖浏览器文件和网络导入可复用的部分。默认只运行本地下载源，不向外部发送请求。
+**下次从 [V1.0 Step 1](ScholarVision-Roadmap.md#sv-1-0) 继续。** 使用已上传的短视频和文字论文，给本地模型设置 5 秒延迟，观察同步分析请求何时结束。链接导入的延迟实验供 V1.4a 使用。
+
+Step 1～8 和公共 Step 10 已完成。按要求简化 Step 9，归档四题与答案，未逐题口试。
+
+[复习卡](docs/learn/v0.5a.md) · [面试题](docs/learn/v0.5a/interview.md) · [设计取舍](docs/learn/v0.5a/step5.md) · [启动与测试](docs/learn/v0.5a/step6.md) · [源码断点](docs/learn/v0.5a/step7.md) · [实验记录](docs/learn/v0.5a/step8.md)
+
+- 分支 `main`，基线 `625e2c2`。后端 `d51dedc`、前端 `fe76680`、测试 `f1ddfba`、实验与源码 `b5c9750`、复习卡与题库 `289bba5`。本次交接随第六笔提交保存，未推送，无其他待提交改动。
+- 环境为 JDK 21、Node.js 24、MySQL 8、Redis、MinIO、FFmpeg、ffprobe、yt-dlp 和 curl。沿用 Flyway V5。MySQL 库、Redis 前缀和 MinIO 桶均为 `sv05aimport`。后端本地目录为 `.local/v05a/data19601/` 和 `.local/v05a/data19603/`。
+- 归档时 Vite 19602、后端 19601、缺失工具测试实例 19603、本地样本源 19608 均在监听。MySQL 3306、Redis 19579 和 MinIO 19408 运行中。V0.5 旧服务仍占用 18602 和 19501。换机后需重新配置授权来源，默认关闭链接导入。
+- 前后端构建、导入接口、浏览器实验和双实例分片回归通过。本机样本延迟 5 秒时页面等待 5,682 ms。重试可能再次下载，当前没有可恢复的导入任务。公网来源、客户端中途断开、强制终止 JVM、大规模并发及完整 Maven 测试集未验证。
+- 换机复测需另行携带授权样本 `.local/v05a/source.mp4`、`.local/v04/s8/26214400.mp4`、`.local/v04/eleven.mp4`。本机 `.local/v05a/` 保存 `step2.md`、`test1.log`、`ui.log`、`timeline.log` 和 `resume.log`。按需携带脱敏记录及 `ui.cjs`，不要复制凭据、签名链接或整份实验目录。
+
+## V0.5 · 断点续传
 
 V0.5 Step 1～8 和公共 Step 10 已完成。Step 9 第 1 题在提示下复习，第 2～13 题已作答。按用户要求直接归档，余下 17 题尚未口试。
 
@@ -51,7 +63,7 @@ V0.4 Step 1～8 及公共 Step 10 已完成。按用户要求跳过 Step 9 逐�
 
 ## 给下一台电脑上的 Codex
 
-> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.5 运行说明](docs/learn/v0.5/step6.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。媒体实验无需调用模型。不调用付费模型，不向外部上传材料，不自动 push。
+> 请先读 HANDOFF.md、[启动说明](README.md) 和 [V0.5a 运行说明](docs/learn/v0.5a/step6.md)。用中文辅导 Java 后端。换机先核对 Git 和环境，保留已有材料。媒体实验无需调用模型。不调用付费模型，不向外部上传材料，不自动 push。
 
 ## 通过 GitHub 交接
 
@@ -125,4 +137,4 @@ Git 包含源码、样本、初始化 SQL、测试和已提交的文档。实验
 ## 后续顺序
 
 1. V0.2a 代码基线为 4c53610。短会话下页面可能先清空，服务端仍接受令牌。回修时对齐有效期基准，区分本地清理与服务端确认失效，用慢登录、短 TTL、退出重放复测。详见[失败样本](docs/learn/v0.2a/step8.md)。本轮仅归档，未修复。
-2. 下一张路线卡为 [V0.5a Step 1](ScholarVision-Roadmap.md#sv-0-5a)。复习 V0.5 时可从[题库](docs/learn/v0.5/interview.md)第 14 题继续。
+2. 下一张路线卡为 [V1.0 Step 1](ScholarVision-Roadmap.md#sv-1-0)。复习 V0.5 时可从[题库](docs/learn/v0.5/interview.md)第 14 题继续。

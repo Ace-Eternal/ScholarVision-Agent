@@ -1,4 +1,8 @@
-# ScholarVision · V0.5
+# ScholarVision · V0.5a
+
+[链接导入复习卡](docs/learn/v0.5a.md) · [4 道面试题](docs/learn/v0.5a/interview.md) · [运行说明](docs/learn/v0.5a/step6.md) · [源码与断点](docs/learn/v0.5a/step7.md) · [实验报告](docs/learn/v0.5a/step8.md)
+
+### V0.5 断点续传资料
 
 [断点续传复习卡](docs/learn/v0.5.md) · [30 道面试题与参考答案](docs/learn/v0.5/interview.md) · [运行说明](docs/learn/v0.5/step6.md) · [源码与断点](docs/learn/v0.5/step7.md) · [实验报告](docs/learn/v0.5/step8.md)
 
@@ -22,6 +26,8 @@
 
 ## 上传与解析
 
+资料库支持同步导入授权 MP4 直链。需安装 yt-dlp 和 curl，配置 `SCHOLARVISION_IMPORT_ORIGIN` 后启用，填写单个受信任来源的协议、主机和可选端口。仅允许 HTTPS 或显式配置的本机 HTTP 127.0.0.1，禁止重定向。文件上限 50 MiB、视频最长 5 分钟、下载进程默认等待 60 秒。参见[本地样本源与运行命令](docs/learn/v0.5a/step6.md)。
+
 配置私有 MinIO 后，资料库对超过 5 MiB 的 MP4 启用分片上传，最大 2 GiB，时长上限 5 分钟。浏览器最多并发上传 3 片，后端按编号合并并校验 SHA-256。本地存储模式仅支持视频直传，上限 50 MiB。V0.5 沿用 Flyway V5 的两张上传表。
 
 上传中刷新页面后，重新登录原账号并选择相同文件。在任务创建后 24 小时内，浏览器会补传服务端确认缺失的分片。点击“放弃上传”会终止该任务，后台定期回收临时对象。完成响应丢失时，浏览器可用同一任务重试合并请求。详见[双实例运行与验证](docs/learn/v0.5/step6.md)。
@@ -38,6 +44,7 @@
 | POST /api/user/login | 200，返回随机 Bearer 令牌与有效期。错误凭据 401，达到失败窗口限制后 429 |
 | POST /api/user/logout | 204，仅撤销当前令牌 |
 | GET /api/videos、/api/papers | 按用户和 ID 倒序取页，limit 默认 24，范围 1–100，before 为展示末项 ID，q 为文件名包含搜索。返回 items、hasMore、nextBefore、chunkedVideos |
+| POST /api/videos/import | 登录后提交 JSON 字段 url，成功返回 201 和资料卡。未配置来源时返回 503 |
 | POST /api/videos/uploads | 初始化或恢复同一账号、大小和文件摘要对应的有效任务 |
 | GET /api/videos/uploads/{id} | 查询任务状态，上传中返回核实后的 uploadedParts |
 | DELETE /api/videos/uploads/{id} | 放弃上传中的任务，成功返回 204 |
@@ -107,4 +114,4 @@ curl.exe -i http://127.0.0.1:5173/api/reports
 
 上述匿名请求预期均为 401 SESSION_INVALID，登录后的列表按创建时间、ID 倒序，仅返回本人摘要。
 
-需求及样本见 [V0.5 路线图](ScholarVision-Roadmap.md#sv-0-5) 和 [样本说明](fixtures/v0.1/README.md)。
+需求及样本见 [V0.5a 路线图](ScholarVision-Roadmap.md#sv-0-5a) 和 [样本说明](fixtures/v0.1/README.md)。
