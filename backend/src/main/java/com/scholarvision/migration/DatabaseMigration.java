@@ -33,7 +33,7 @@ class DatabaseMigration {
                 Integer version = managed ? db.queryForObject("""
                         SELECT MAX(CAST(version AS UNSIGNED)) FROM flyway_schema_history WHERE success=1
                         """, Integer.class) : Integer.valueOf(1);
-                if (version == null || version < 1 || version > 4) {
+                if (version == null || version < 1 || version > 5) {
                     throw new IllegalStateException("无法确认 Flyway 历史版本，请检查备份与失败记录");
                 }
                 verify(db, tables, version);
@@ -74,6 +74,7 @@ class DatabaseMigration {
         var expected = new HashSet<>(Set.of("reports", "users"));
         if (modern) expected.addAll(Set.of("videos", "papers"));
         if (version >= 4) expected.add("storage_cleanup");
+        if (version >= 5) expected.addAll(Set.of("video_uploads", "video_upload_parts"));
         if (!tables.equals(expected)) {
             throw new IllegalStateException("未知数据库结构，预期 " + expected + "，实际 " + tables);
         }
@@ -105,6 +106,9 @@ class DatabaseMigration {
                     GROUP BY constraint_name,referenced_table_name
                     """, String.class, table);
             String fields = switch (table) {
+                case "video_uploads" -> "upload_id:char(36) user_id:bigint file_name:varchar(255) file_size:bigint "
+                        + "file_sha256:binary(32) chunk_size:int total_chunks:int status:varchar(16) video_id:bigint?";
+                case "video_upload_parts" -> "upload_id:char(36) part_index:int size_bytes:int sha256:binary(32) object_key:varchar(512)";
                 case "storage_cleanup" -> "user_id:bigint video_id:bigint object_path:varchar(512) "
                         + "status:varchar(16)=PENDING error_message:varchar(512)?";
                 case "users" -> "username:varchar(32) password_hash:varchar(255)";
@@ -113,8 +117,10 @@ class DatabaseMigration {
                         + "question:varchar(500) transcript:longtext paper_text:longtext answer:longtext analysis_mode:varchar(16)";
                 default -> "user_id:bigint file_name:varchar(255) file_path:varchar(512) size_bytes:bigint sha256:binary(32)";
             };
-            String layout = "id:bigint+ " + fields + " created_at:datetime=CURRENT_TIMESTAMP"
+            boolean upload = table.equals("video_uploads") || table.equals("video_upload_parts");
+            String layout = (upload ? "" : "id:bigint+ ") + fields + " created_at:datetime=CURRENT_TIMESTAMP"
                     + (modern && table.equals("reports") ? " video_id:bigint? paper_id:bigint?" : "");
+            if (table.equals("video_uploads")) layout += " expires_at:datetime";
             boolean media = version >= 4 && table.equals("videos");
             if (media) layout += " cover_path:varchar(512)? duration_ms:bigint? has_audio:tinyint(1)?"
                     + " deleted_at:datetime? active_digest:binary(32)?";
@@ -122,10 +128,16 @@ class DatabaseMigration {
             if (!layout.equals(String.join(" ", columns))) {
                 throw new IllegalStateException(table + " 列定义不匹配，预期 " + layout + "，实际 " + columns);
             }
-            Set<String> required = new HashSet<>(Set.of("U:id@"));
+            Set<String> required = new HashSet<>();
+            if (!upload) required.add("U:id@");
             Set<String> references = new HashSet<>();
-            if (!table.equals("users")) references.add("user_id->users(id)");
+            if (!table.equals("users") && !table.equals("video_upload_parts")) references.add("user_id->users(id)");
             switch (table) {
+                case "video_uploads" -> required.addAll(Set.of("U:upload_id@", "I:user_id", "I:status,expires_at"));
+                case "video_upload_parts" -> {
+                    required.add("U:upload_id@,part_index@");
+                    references.add("upload_id->video_uploads(upload_id)");
+                }
                 case "storage_cleanup" -> {
                     required.add("U:user_id,video_id,object_path");
                     references.add("user_id,video_id->videos(user_id,id)");
