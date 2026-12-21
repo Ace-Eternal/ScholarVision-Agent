@@ -1,5 +1,4 @@
 import { authorized } from './session'
-import type { ReportDetail } from '../types/report'
 
 export type Kind = 'videos' | 'papers'
 export interface Material {
@@ -36,9 +35,20 @@ export function uploadMaterial(kind: Kind, file: File) {
   return authorized<Material>({ url: '/api/' + kind, method: 'post', data, timeout: 300000 })
 }
 
-export function analyze(videoId: string, paperId: string, question: string) {
-  return authorized<ReportDetail>({
-    url: '/api/reports/from-materials', method: 'post', timeout: 300000,
+export function submitAnalysis(videoId: string, paperId: string, question: string, signal: AbortSignal) {
+  return authorized<{ taskId: string }>({
+    url: '/api/analysis-tasks', method: 'post',
     data: { videoId, paperId, question }
-  })
+  }, signal)
+}
+
+interface AnalysisTask {
+  taskId: string
+  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'REJECTED'
+  reportId?: string
+  errorMessage?: string
+}
+
+export function getAnalysis(taskId: string, signal: AbortSignal) {
+  return authorized<AnalysisTask>({ url: '/api/analysis-tasks/' + taskId }, signal)
 }

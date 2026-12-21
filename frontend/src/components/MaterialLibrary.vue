@@ -3,7 +3,8 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { uploadVideo, type Abandon } from '../api/videoUpload'
 import axios from 'axios'
 import { Film, FileText, Search, RefreshCw, Upload, CheckCircle2, ArrowRight } from 'lucide-vue-next'
-import { analyze, listMaterials, uploadMaterial, type Kind, type Material } from '../api/materials'
+import { getAnalysis, submitAnalysis, listMaterials, uploadMaterial, type Kind, type Material } from '../api/materials'
+import { getReport } from '../api/report'
 import type { ReportDetail } from '../types/report'
 import ReportResult from './ReportResult.vue'
 import VideoActions from './VideoActions.vue'
@@ -32,6 +33,9 @@ const uploadError = ref('')
 const notice = ref('')
 const question = ref('')
 const analyzing = ref(false)
+const analysisProgress = ref('')
+const analysisController = new AbortController()
+onUnmounted(() => analysisController.abort())
 const report = ref<ReportDetail>()
 const analysisError = ref('')
 let generation = 0
@@ -176,11 +180,32 @@ async function submit() {
   analyzing.value = true
   analysisError.value = ''
   report.value = undefined
+  let acceptedId: string | undefined
   try {
-    report.value = await analyze(videos.id, papers.id, question.value.trim())
+    const { signal } = analysisController
+    analysisProgress.value = '正在提交…'
+    const { taskId } = await submitAnalysis(videos.id, papers.id, question.value.trim(), signal)
+    acceptedId = taskId
+    analysisProgress.value = '任务 #' + taskId + ' 已受理'
+    // 上一次查询完成后再等待，避免慢响应导致状态倒退。
+    while (!signal.aborted) {
+      const task = await getAnalysis(taskId, signal)
+      if (task.status === 'SUCCEEDED' && task.reportId) {
+        report.value = await getReport(task.reportId, signal)
+        return
+      }
+      if (task.status !== 'QUEUED' && task.status !== 'RUNNING') {
+        analysisError.value = task.errorMessage || (task.status === 'REJECTED' ? '系统繁忙，请稍后重试。' : '未获得分析报告。')
+        return
+      }
+      analysisProgress.value = '任务 #' + taskId + (task.status === 'QUEUED' ? ' 排队中' : ' 分析中')
+      await new Promise(resolve => window.setTimeout(resolve, 2000))
+    }
   } catch (e) {
-    analysisError.value = message(e, '分析失败，请稍后重试。')
+    analysisError.value = message(e, acceptedId
+      ? '任务 #' + acceptedId + ' 无法获取最新结果，请稍后查看历史报告。' : '无法确认提交结果，请稍后查看历史报告。')
   } finally {
+    analysisProgress.value = ''
     analyzing.value = false
   }
 }
@@ -209,9 +234,10 @@ onMounted(() => load(true))
       <label for="reuse-question">分析问题</label>
       <textarea id="reuse-question" v-model="question" required maxlength="500" :disabled="analyzing"
                 placeholder="例如，演讲和论文给出的结论一致吗？" @input="report = undefined; analysisError = ''" />
+      <p v-if="analysisProgress" role="status">{{ analysisProgress }}</p>
       <p v-if="analysisError" role="alert">{{ analysisError }}</p>
       <footer>本地模拟分析，报告保存至历史记录。
-        <button :disabled="analyzing || !question.trim()">{{ analyzing ? '正在模拟分析…' : '使用已选资料分析' }}<ArrowRight /></button>
+        <button :disabled="analyzing || !question.trim()">{{ analyzing ? '请稍候…' : '使用已选资料分析' }}<ArrowRight /></button>
       </footer>
     </template>
   </form>

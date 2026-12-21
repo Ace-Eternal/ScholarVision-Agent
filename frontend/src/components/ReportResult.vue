@@ -9,7 +9,7 @@ defineProps<{ preview: ReportDetail; historical?: boolean }>()
     <p>{{ preview.createdAt.replace('T', ' ') }} · {{ preview.videoName }}</p>
     <p><strong>{{ preview.question }}</strong></p>
     <p>{{ preview.answer }}</p>
-    <p class="counts">本次调用 · ASR {{ preview.calls.asr }} 次　LLM {{ preview.calls.llm }} 次</p>
+    <p class="counts">{{ historical || preview.audioSeconds == null ? '本次读取报告' : '本次分析' }} · ASR {{ preview.calls.asr }} 次　LLM {{ preview.calls.llm }} 次</p>
     <p><span v-if="preview.audioSeconds != null">音频 {{ preview.audioSeconds.toFixed(2) }} 秒 · WAV / 16 kHz / 单声道 · </span>论文 {{ preview.paperText.length }} 字符</p>
     <details>
       <summary>{{ preview.analysisMode === 'MOCK' ? '模拟转写 · 样本预置稿' : '演讲转写' }}</summary>
