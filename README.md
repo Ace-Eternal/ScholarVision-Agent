@@ -1,4 +1,10 @@
-# ScholarVision · V1.1
+# ScholarVision · V1.2
+
+资料库分析通过 RocketMQ 5.3.2 分发。启动后端前请按[运行说明](docs/learn/v1.2/step6.md)启动 NameServer 和 Broker，创建主题并确认路由。模拟实验中，暂停消费后提交的 20 条任务全部完成。Broker 离线时登记的任务 21 未自动补发。
+
+[复习卡](docs/learn/v1.2.md) · [30 道题与参考答案](docs/learn/v1.2/interview.md) · [故障对照](docs/learn/v1.2/step8.md) · [换机交接](HANDOFF.md)
+
+### V1.1 音频与论文并行解析
 
 2026-12-21 · Codex · 音频转写与论文取文并行，两路成功后生成一次报告。固定延迟对照中，单任务中位数从 6.081 秒降至 4.086 秒。真实模型和持续吞吐尚未验证。
 

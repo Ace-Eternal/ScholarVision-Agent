@@ -1,6 +1,17 @@
 # ScholarVision 换机交接与学习进度
 
-2026-12-21 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
+2026-12-22 · Codex · 仓库 [Ace-Eternal/ScholarVision-Agent](https://github.com/Ace-Eternal/ScholarVision-Agent) · 分支 `main`
+
+## V1.2 · 任务分发与恢复
+
+已完成 Step 1～8 和公共 Step 10。按要求跳过 Step 9 逐题口试，未评分。下次从 [V1.3 Step 1](ScholarVision-Roadmap.md#sv-1-3) 开始，追踪任务登记、Broker 接收和生产者确认。V1.2 尚无独立运行编号。
+
+[复习卡](docs/learn/v1.2.md) · [30 道题与参考答案](docs/learn/v1.2/interview.md) · [设计](docs/learn/v1.2/step5.md) · [运行说明](docs/learn/v1.2/step6.md) · [源码断点](docs/learn/v1.2/step7.md) · [复测证据](docs/learn/v1.2/step8.md)
+
+- main 基线 4024b37。522cba2 后端、5d8ba48 隔离环境、a9e5a61 测试、c2bd378 实验、2db073f 学习笔记，本条随第六笔索引提交归档。未推送，原有 .gitignore 修改未提交。换机前用 `git log --oneline origin/main..HEAD` 核对并携带本地提交。
+- JDK 21、Maven、FFmpeg、ffprobe、Docker Compose、RocketMQ 5.3.2，网页另需 Node 24。归档时 MySQL 3306、Redis 19579、MinIO 19408 运行，实验后端 19718、NameServer 19876 和 Broker 19911 已停止。沿用 Flyway V6。Step 8 数据库和私有桶为 sv1283c56bb35，Compose 项目 sv128，Topic analysis-sv128，组 sv128-worker。
+- 后端 49/49。模拟模型实验中 20 条排队任务恢复成功，304.94 秒首次观测积压归零。任务 21 在 Broker 离线时返回 503，恢复后仍为 QUEUED。无路由分类需回 Step 6 核对，补发留给 V1.3。未验证真实模型、运行中接管和真实 ACK 丢失。
+- 仓库包含 fixtures/v0.1 样本和脱敏实验表。换机重建隔离配置，保留旧实验时另备份数据库、MinIO 桶及 Broker 数据卷。按需携带 .local/v128 的测量程序和脱敏日志。不要提交凭据。
 
 ## V1.1 · 音频与论文并行解析
 
