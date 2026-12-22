@@ -5,6 +5,7 @@ import com.scholarvision.client.AsrClient;
 import com.scholarvision.client.LlmClient;
 import com.scholarvision.media.PdfTextExtractor;
 import com.scholarvision.service.AnalysisTaskService;
+import com.scholarvision.service.AnalysisMessage;
 import com.scholarvision.service.MaterialParser;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,6 +52,9 @@ class AnalysisTaskApiTest extends AuthenticatedMvcTestBase {
 
     @DynamicPropertySource
     static void storage(DynamicPropertyRegistry properties) {
+        properties.add("scholarvision.mq.consume", () -> true);
+        properties.add("scholarvision.mq.topic", () -> System.getProperty("sv.test.topic", "analysis-test"));
+        properties.add("scholarvision.mq.group", () -> System.getProperty("sv.test.topic", "analysis-test") + "-worker");
         properties.add("scholarvision.analysis.asr-timeout-ms", () -> 1000);
         properties.add("scholarvision.storage", root::toString);
         // 默认使用临时目录，复测时显式指定隔离的 MinIO 桶。
@@ -216,7 +220,7 @@ class AnalysisTaskApiTest extends AuthenticatedMvcTestBase {
     }
 
     @Test
-    void rejectsSixthWithoutLeavingPhantomQueue() throws Exception {
+    void brokerAcceptsSixWhileBothConsumersAreBusy() throws Exception {
         var entered = new CountDownLatch(2);
         var release = new CountDownLatch(1);
         when(llm.generate(anyString())).thenAnswer(call -> {
@@ -226,37 +230,92 @@ class AnalysisTaskApiTest extends AuthenticatedMvcTestBase {
         });
         var ids = new ArrayList<String>();
         try {
-            ids.add(accepted());
-            ids.add(accepted());
+            for (int i = 0; i < 6; i++) ids.add(accepted());
             assertThat(entered.await(15, TimeUnit.SECONDS)).isTrue();
-            for (int i = 0; i < 3; i++) ids.add(accepted());
-            submit(auth).andExpect(status().isServiceUnavailable())
-                    .andExpect(jsonPath("$.code").value("ANALYSIS_BUSY"));
             assertThat(db.queryForList("SELECT status FROM analysis_tasks WHERE user_id=? ORDER BY id",
-                    String.class, user)).containsExactly("RUNNING", "RUNNING", "QUEUED", "QUEUED", "QUEUED", "REJECTED");
+                    String.class, user)).containsExactlyInAnyOrder("RUNNING", "RUNNING", "QUEUED", "QUEUED", "QUEUED", "QUEUED");
         } finally {
             release.countDown();
         }
         for (String id : ids) finished(id, "SUCCEEDED");
-        verify(llm, times(5)).generate(anyString());
+        verify(llm, times(6)).generate(anyString());
+        assertThat(tasks.consume(message(Long.parseLong(ids.getFirst())))).isTrue();
+        verify(llm, times(6)).generate(anyString());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM reports WHERE user_id=?", Integer.class, user)).isEqualTo(6);
     }
 
-    @Test
-    void lostExecutionClaimRollsBackReportAndCannotRunTwice() throws Exception {
-        // 直接调用真实工作方法，模拟完成前另一个执行者已改变状态。
+    private AnalysisMessage message(long id) throws Exception {
+        var data = json.readTree(payload);
+        return AnalysisMessage.of(id, user, data.required("videoId").asLong(), data.required("paperId").asLong());
+    }
+
+    private long queued() throws Exception {
         var input = json.readTree(payload);
         db.update("""
                 INSERT INTO analysis_tasks(user_id, video_id, paper_id, question, status)
                 VALUES (?, ?, ?, ?, 'QUEUED')
                 """, user, input.get("videoId").asLong(), input.get("paperId").asLong(),
                 input.get("question").textValue());
-        long id = db.queryForObject("SELECT id FROM analysis_tasks WHERE user_id=?", Long.class, user);
+        return db.queryForObject("SELECT id FROM analysis_tasks WHERE user_id=?", Long.class, user);
+    }
+
+    @Test
+    void validatesWireMessageAndMissingMaterial() throws Exception {
+        long id = queued();
+        var original = message(id);
+        var bytes = json.writeValueAsBytes(original);
+        assertThat(json.readTree(bytes).required("taskId").isTextual()).isTrue();
+        assertThat(json.readValue(bytes, AnalysisMessage.class)).isEqualTo(original);
+        assertThat(tasks.consume(json.readValue("{}", AnalysisMessage.class))).isFalse();
+        assertThat(tasks.consume(new AnalysisMessage("-1", original.userId(), original.videoId(),
+                original.paperId(), original.target()))).isFalse();
+        assertThat(tasks.consume(new AnalysisMessage(original.taskId(), "0", original.videoId(),
+                original.paperId(), original.target()))).isFalse();
+        assertThat(tasks.consume(new AnalysisMessage(original.taskId(), original.userId(), original.videoId(),
+                original.paperId(), "UNKNOWN"))).isFalse();
+        assertThat(task(original.taskId()).required("status").asText()).isEqualTo("QUEUED");
+        db.update("UPDATE videos SET deleted_at=NOW() WHERE id=?", original.videoId());
+        assertThat(tasks.consume(original)).isFalse();
+        failedWithoutReport(original.taskId(), "未找到指定资料");
+        verifyNoInteractions(asr);
+    }
+
+    @Test
+    void concurrentDeliveryHasOneOwner() throws Exception {
+        var input = message(queued());
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(llm.generate(anyString())).thenAnswer(call -> {
+            entered.countDown();
+            if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("等待释放超时");
+            return "分析完成";
+        });
+        try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var results = new java.util.concurrent.ExecutorCompletionService<Boolean>(workers);
+            results.submit(() -> tasks.consume(input));
+            results.submit(() -> tasks.consume(input));
+            try {
+                assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(results.poll(5, TimeUnit.SECONDS).get()).isFalse();
+            } finally {
+                release.countDown();
+            }
+            assertThat(results.take().get()).isTrue();
+        }
+        assertThat(tasks.consume(input)).isTrue();
+        verify(llm).generate(anyString());
+        verify(asr).transcribe(any());
+    }
+
+    @Test
+    void lostExecutionClaimRollsBackReportAndCannotRunTwice() throws Exception {
+        long id = queued();
         when(llm.generate(anyString())).thenAnswer(call -> {
             db.update("UPDATE analysis_tasks SET status='FAILED', error_message='已终止' WHERE id=?", id);
             return "模拟分析结果";
         });
-        ReflectionTestUtils.invokeMethod(tasks, "run", id);
-        ReflectionTestUtils.invokeMethod(tasks, "run", id);
+        assertThat(tasks.consume(message(id))).isFalse();
+        assertThat(tasks.consume(message(id))).isFalse();
         verify(llm).generate(anyString());
         assertThat(task(Long.toString(id)).required("errorMessage").textValue()).isEqualTo("已终止");
         assertThat(db.queryForObject("SELECT COUNT(*) FROM reports WHERE user_id=?", Integer.class, user)).isZero();

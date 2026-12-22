@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // 每次测试进程独享库和会话命名空间。失败时不打印含口令或令牌的请求与响应。
-@SpringBootTest
+@SpringBootTest(properties = "scholarvision.mq.consume=false")
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Transactional
 abstract class AuthenticatedMvcTestBase {
