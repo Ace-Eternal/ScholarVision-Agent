@@ -1,0 +1,35 @@
+name: scholarvision-v12
+services:
+  storage:
+    image: apache/rocketmq:5.3.2
+    platform: linux/amd64
+    user: "0:0"
+    entrypoint: ["chown", "3000:3000", "/home/rocketmq/store"]
+    volumes:
+      - data:/home/rocketmq/store
+  namesrv:
+    image: apache/rocketmq:5.3.2
+    platform: linux/amd64
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: -Xms256m -Xmx256m -Xmn96m
+    ports:
+      - "127.0.0.1:19876:9876"
+  broker:
+    image: apache/rocketmq:5.3.2
+    platform: linux/amd64
+    depends_on:
+      namesrv:
+        condition: service_started
+      storage:
+        condition: service_completed_successfully
+    command: sh mqbroker -n namesrv:9876 -c /etc/sv-broker.conf
+    environment:
+      JAVA_OPT_EXT: -Xms512m -Xmx512m -Xmn128m -XX:MaxDirectMemorySize=512m
+    volumes:
+      - ./broker.conf:/etc/sv-broker.conf:ro
+      - data:/home/rocketmq/store
+    ports:
+      - "127.0.0.1:19911:19911"
+volumes:
+  data:
